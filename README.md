@@ -295,3 +295,5 @@ configuration kept elsewhere, use `-Dconfig.dir=<folder>`.
 * Init folder (model): right-click folders > Archi Toolbox > Init folder creates the folders of
   `config/model/init-folder.json` (e.g. Context, Business support, Application architecture, Technical Architecture)
   inside them, keeping and filling in folders already there. Edit > Undo reverts it. See `folder-structures.md`.
+* Curly brackets in duplicate names (model): text in `{ }` is left out when names are compared for the merge question
+  and Find duplicates, so `Payments {v2}` is the same name as `Payments`.

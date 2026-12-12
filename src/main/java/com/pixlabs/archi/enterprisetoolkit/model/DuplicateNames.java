@@ -47,10 +47,15 @@ import com.pixlabs.archi.enterprisetoolkit.EditsCommand;
  * and the other name contains that text as a whole word, e.g. "CRM";</li>
  * <li>or the other way round: the other name has text in brackets that is this name.</li>
  * </ul>
+ * Text in curly brackets is left out of these comparisons: "Payments {v2}" is the same
+ * name as "Payments".
  * When an element is renamed (and the rename is not an undo or redo), the user is
  * asked whether to merge it into the duplicate. Merging is one undoable command.
  */
 public final class DuplicateNames {
+
+    /** Text inside { }, left out when names are compared. */
+    private static final Pattern CURLY = Pattern.compile("\\{[^{}]*\\}");
 
     /** Text inside ( ) or [ ]. */
     private static final Pattern BRACKETS = Pattern.compile("\\(([^()]*)\\)|\\[([^\\[\\]]*)\\]");
@@ -86,7 +91,7 @@ public final class DuplicateNames {
 
     /** Possible duplicates of the element among the candidates (e.g. the selected elements). */
     public static List<IArchimateElement> duplicatesOf(IArchimateElement element, Collection<IArchimateElement> candidates) {
-        String name = normalise(element.getName());
+        String name = comparable(element.getName());
         if(element.getArchimateModel() == null || name.isEmpty()) {
             return List.of();
         }
@@ -118,8 +123,8 @@ public final class DuplicateNames {
         if(other.eClass() != element.eClass()) {
             return Match.NONE;
         }
-        String name = normalise(element.getName());
-        String otherName = normalise(other.getName());
+        String name = comparable(element.getName());
+        String otherName = comparable(other.getName());
         if(name.isEmpty() || otherName.isEmpty()) {
             return Match.NONE;
         }
@@ -137,7 +142,7 @@ public final class DuplicateNames {
     static List<String> bracketed(String name) {
         List<String> result = new ArrayList<>();
         if(name != null) {
-            Matcher matcher = BRACKETS.matcher(name);
+            Matcher matcher = BRACKETS.matcher(CURLY.matcher(name).replaceAll(" "));
             while(matcher.find()) {
                 String inside = normalise(matcher.group(1) != null ? matcher.group(1) : matcher.group(2));
                 if(!inside.isEmpty()) {
@@ -146,6 +151,11 @@ public final class DuplicateNames {
             }
         }
         return result;
+    }
+
+    /** The name as compared for duplicates: normalised, without the text in { }. */
+    static String comparable(String name) {
+        return name == null ? "" : normalise(CURLY.matcher(name).replaceAll(" "));
     }
 
     static String normalise(String name) {
