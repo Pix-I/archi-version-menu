@@ -1,5 +1,8 @@
 package com.pixlabs.archi.enterprisetoolkit.model;
 
+import java.util.LinkedHashSet;
+import java.util.Set;
+
 import org.eclipse.core.commands.AbstractHandler;
 import org.eclipse.core.commands.ExecutionEvent;
 import org.eclipse.core.runtime.ILog;
@@ -19,6 +22,7 @@ import com.archimatetool.model.FolderType;
 import com.archimatetool.model.IArchimateDiagramModel;
 import com.archimatetool.model.IArchimateModel;
 import com.archimatetool.model.IArchimateModelObject;
+import com.archimatetool.model.IDiagramModelObject;
 import com.archimatetool.model.IFolder;
 import com.pixlabs.archi.enterprisetoolkit.model.DiagramTypes.DiagramType;
 import com.pixlabs.archi.enterprisetoolkit.model.DiagramTypes.Generation;
@@ -27,7 +31,8 @@ import com.pixlabs.archi.enterprisetoolkit.model.DiagramTypes.Generation;
  * Archi Toolbox > Generate > (diagram type): creates a view of that diagram type in a
  * folder the user chooses. When a view is selected (or open) and a rule of
  * config/model/generate/ generates the type from that view's type, the new view is built
- * from it (see {@link ViewGenerator}); otherwise it is empty. One undoable step.
+ * from it (see {@link ViewGenerator}), copying only the selected figures when some are
+ * selected on the open view; otherwise it is empty. One undoable step.
  */
 public class GenerateHandler extends AbstractHandler {
 
@@ -36,8 +41,11 @@ public class GenerateHandler extends AbstractHandler {
 
     static final String TITLE = "Generate";
 
-    /** Where Generate was asked from: the model, the selected or open view (or null), and the selected folder (or null). */
-    record Context(IArchimateModel model, IArchimateDiagramModel source, IFolder folder) {
+    /**
+     * Where Generate was asked from: the model, the selected or open view (or null), the
+     * selected folder (or null), and the figures selected on the open view (or none).
+     */
+    record Context(IArchimateModel model, IArchimateDiagramModel source, IFolder folder, Set<IDiagramModelObject> selected) {
     }
 
     /** The context of a selection in the model tree, or of the diagram editor that is the part. */
@@ -45,6 +53,7 @@ public class GenerateHandler extends AbstractHandler {
         IArchimateModel model = null;
         IArchimateDiagramModel source = null;
         IFolder folder = null;
+        Set<IDiagramModelObject> selected = new LinkedHashSet<>();
         if(selection instanceof IStructuredSelection structured && !structured.isEmpty()) {
             for(Object item : structured.toList()) {
                 Object object = item instanceof EditPart editPart ? editPart.getModel() : item;
@@ -57,6 +66,9 @@ public class GenerateHandler extends AbstractHandler {
                 if(object instanceof IFolder f && folder == null) {
                     folder = f;
                 }
+                if(item instanceof EditPart && object instanceof IDiagramModelObject figure) {
+                    selected.add(figure);
+                }
             }
             if(structured.size() == 1 && structured.getFirstElement() instanceof IArchimateDiagramModel view) {
                 source = view;
@@ -66,7 +78,9 @@ public class GenerateHandler extends AbstractHandler {
             source = view;
             model = view.getArchimateModel();
         }
-        return model == null ? null : new Context(model, source, folder);
+        final IArchimateDiagramModel on = source;
+        selected.removeIf(figure -> on == null || figure.getDiagramModel() != on);
+        return model == null ? null : new Context(model, source, folder, selected);
     }
 
     @Override
@@ -106,6 +120,10 @@ public class GenerateHandler extends AbstractHandler {
             intro = "The view is built from \"" + context.source().getName() + "\" (" + from + "), following the generate rule \""
                     + generation.name() + "\".";
             name = context.source().getName() + " - " + type.name();
+            if(!context.selected().isEmpty()) {
+                int n = context.selected().size();
+                intro += " Only the " + (n == 1 ? "selected figure is" : n + " selected figures are") + " copied.";
+            }
         }
         else {
             intro = "The view is empty: " + (context.source() == null ? "no view is selected."
@@ -118,7 +136,8 @@ public class GenerateHandler extends AbstractHandler {
             return null;
         }
 
-        ViewGenerator.Generated generated = ViewGenerator.build(dialog.name(), type.name(), generation == null ? null : context.source(), generation);
+        ViewGenerator.Generated generated = ViewGenerator.build(dialog.name(), type.name(), generation == null ? null : context.source(), generation,
+                context.selected());
         var command = ViewGenerator.add(dialog.folder(), generated.view(), TITLE + " " + type.name());
         if(context.model().getAdapter(CommandStack.class) instanceof CommandStack stack) {
             stack.execute(command);

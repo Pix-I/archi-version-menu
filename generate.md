@@ -22,6 +22,9 @@ What the view holds:
   in the model), in the same places. The connections of a removed element go with it.
   Anything nested inside a removed element stays, in the same place on the view. Notes
   and groups are kept.
+* When figures are **selected on the open view**, only those are copied (and only when
+  the rule keeps them), with the connections between them. A selected figure nested in
+  one that isn't selected stays in the same place on the view.
 * Otherwise (no view selected, or no generate rule for that pair of types) the new view
   is **empty**.
 

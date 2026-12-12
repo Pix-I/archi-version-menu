@@ -2,7 +2,9 @@ package com.pixlabs.archi.enterprisetoolkit.model;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 import org.eclipse.emf.ecore.EObject;
 import org.eclipse.emf.ecore.util.EcoreUtil;
@@ -27,7 +29,8 @@ import com.pixlabs.archi.enterprisetoolkit.model.DiagramTypes.Generation;
  * the new view is a copy of the source view (same model elements and relationships, same
  * layout) without the elements the rule removes: their connections go with them, and what
  * was nested inside them stays, in the same place. Otherwise the new view is empty. Either
- * way it gets the diagramType property.
+ * way it gets the diagramType property. When figures of the source view are selected, only
+ * those are copied (and only if the rule keeps them).
  */
 public final class ViewGenerator {
 
@@ -39,6 +42,12 @@ public final class ViewGenerator {
     }
 
     public static Generated build(String name, String diagramType, IArchimateDiagramModel source, Generation generation) {
+        return build(name, diagramType, source, generation, Set.of());
+    }
+
+    /** As above; with figures of the source view in only, the other figures are left out too. */
+    public static Generated build(String name, String diagramType, IArchimateDiagramModel source, Generation generation,
+            Set<? extends IDiagramModelObject> only) {
         IArchimateDiagramModel view = IArchimateFactory.eINSTANCE.createArchimateDiagramModel();
         view.setName(name);
         IProperty property = IArchimateFactory.eINSTANCE.createProperty();
@@ -51,6 +60,12 @@ public final class ViewGenerator {
             EcoreUtil.Copier copier = new EcoreUtil.Copier();
             Collection<EObject> copies = copier.copyAll(source.getChildren());
             copier.copyReferences();
+            Set<EObject> selected = new HashSet<>();
+            for(IDiagramModelObject object : only) {
+                if(copier.get(object) != null) {
+                    selected.add(copier.get(object));
+                }
+            }
             for(EObject copy : copies) {
                 view.getChildren().add((IDiagramModelObject)copy);
             }
@@ -59,7 +74,7 @@ public final class ViewGenerator {
                     UUIDFactory.generateNewID(identifier);
                 }
             }
-            removed = filter(view, generation);
+            removed = filter(view, generation, selected);
         }
         return new Generated(view, removed);
     }
@@ -71,18 +86,20 @@ public final class ViewGenerator {
     }
 
     /** Takes the removed elements out of the container (deepest first); returns how many. */
-    private static int filter(IDiagramModelContainer container, Generation generation) {
+    private static int filter(IDiagramModelContainer container, Generation generation, Set<EObject> selected) {
         int removed = 0;
         for(IDiagramModelObject child : new ArrayList<>(container.getChildren())) {
             if(child instanceof IDiagramModelContainer inner) {
-                removed += filter(inner, generation);
+                removed += filter(inner, generation, selected);
             }
-            if(child instanceof IDiagramModelArchimateObject object && object.getArchimateElement() != null
-                    && generation.removes(object.getArchimateElement().eClass().getName())) {
+            boolean ruled = child instanceof IDiagramModelArchimateObject o && o.getArchimateElement() != null
+                    && generation.removes(o.getArchimateElement().eClass().getName());
+            if(ruled || !selected.isEmpty() && !selected.contains(child)) {
+                IDiagramModelObject object = child;
                 dropConnections(object);
                 int index = container.getChildren().indexOf(object);
                 IBounds at = object.getBounds();
-                List<IDiagramModelObject> nested = new ArrayList<>(object.getChildren());
+                List<IDiagramModelObject> nested = object instanceof IDiagramModelContainer c ? new ArrayList<>(c.getChildren()) : List.of();
                 container.getChildren().remove(object);
                 for(IDiagramModelObject kept : nested) {
                     IBounds b = kept.getBounds();

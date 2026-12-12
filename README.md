@@ -304,3 +304,5 @@ configuration kept elsewhere, use `-Dconfig.dir=<folder>`.
   `diagramType` property. From a selected view it offers only the connected diagram types, and builds the new view
   from the selected one by the rules of `config/model/generate/` (e.g. leaving out business elements); otherwise the
   view is empty. Edit > Undo removes it. See `generate.md`.
+* Generate selected figures (model): with figures selected on the open view, Archi Toolbox > Generate copies only
+  those (and only when the generate rule keeps them), with the connections between them. See `generate.md`.
