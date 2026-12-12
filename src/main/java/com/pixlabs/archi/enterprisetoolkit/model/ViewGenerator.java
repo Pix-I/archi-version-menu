@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -29,6 +30,7 @@ import com.archimatetool.model.IDiagramModelContainer;
 import com.archimatetool.model.IDiagramModelObject;
 import com.archimatetool.model.IFolder;
 import com.archimatetool.model.IIdentifier;
+import com.archimatetool.model.IProfile;
 import com.archimatetool.model.IProperty;
 import com.archimatetool.model.util.UUIDFactory;
 import com.pixlabs.archi.enterprisetoolkit.EditsCommand;
@@ -51,10 +53,15 @@ public final class ViewGenerator {
      * notes on what couldn't be done.
      */
     public record Generated(IArchimateDiagramModel view, int removed, List<EditsCommand.Edit> modelEdits,
-            List<String> created, int reused, List<String> notes) {
+            List<String> created, int reused, List<String> notes, List<String> missing, List<String> specialized) {
 
         public Generated(IArchimateDiagramModel view, int removed) {
-            this(view, removed, List.of(), List.of(), 0, List.of());
+            this(view, removed, List.of(), List.of(), 0, List.of(), List.of(), List.of());
+        }
+
+        /** Whether the view can be generated: no copied element misses a required property. */
+        public boolean complete() {
+            return missing.isEmpty();
         }
     }
 
@@ -98,15 +105,91 @@ public final class ViewGenerator {
                 }
             }
             removed = filter(view, generation, selected);
-            if(!generation.connects().isEmpty() && source.getArchimateModel() != null) {
-                Connector connector = new Connector(view, source.getArchimateModel());
+            IArchimateModel model = source.getArchimateModel();
+            // the elements copied from the source view (before connect adds others)
+            Set<IArchimateElement> copied = new LinkedHashSet<>();
+            for(var it = view.eAllContents(); it.hasNext();) {
+                if(it.next() instanceof IDiagramModelArchimateObject figure && figure.getArchimateElement() != null) {
+                    copied.add(figure.getArchimateElement());
+                }
+            }
+            List<String> missing = missing(copied, generation.required());
+            List<EditsCommand.Edit> edits = new ArrayList<>();
+            List<String> notes = new ArrayList<>();
+            List<String> specialized = new ArrayList<>();
+            if(model != null) {
+                specialize(model, copied, generation.specialize(), edits, specialized, notes);
+            }
+            List<String> created = List.of();
+            int reused = 0;
+            if(!generation.connects().isEmpty() && model != null) {
+                Connector connector = new Connector(view, model);
                 for(DiagramTypes.Connect connect : generation.connects()) {
                     connector.connect(connect);
                 }
-                return new Generated(view, removed, connector.edits, connector.created, connector.reused, connector.notes);
+                edits.addAll(connector.edits);
+                notes.addAll(connector.notes);
+                created = connector.created;
+                reused = connector.reused;
             }
+            return new Generated(view, removed, edits, created, reused, notes, missing, specialized);
         }
         return new Generated(view, removed);
+    }
+
+    /** "Name (ApplicationService): key" for each copied element that misses a required property. */
+    private static List<String> missing(Set<IArchimateElement> copied, List<DiagramTypes.Required> required) {
+        List<String> result = new ArrayList<>();
+        for(IArchimateElement element : copied) {
+            for(DiagramTypes.Required r : required) {
+                if(r.types().contains(element.eClass().getName()) && element.getProperties().stream()
+                        .noneMatch(p -> r.key().equalsIgnoreCase(p.getKey() == null ? "" : p.getKey().strip())
+                                && p.getValue() != null && !p.getValue().isBlank())) {
+                    result.add("\"" + element.getName() + "\" (" + element.eClass().getName() + "): " + r.key());
+                }
+            }
+        }
+        return result;
+    }
+
+    /**
+     * Gives the copied elements of the types their specialization (one profile per name and
+     * type, reused when the model has it). An element with another specialization keeps it.
+     */
+    private static void specialize(IArchimateModel model, Set<IArchimateElement> copied, List<DiagramTypes.Specialize> rules,
+            List<EditsCommand.Edit> edits, List<String> specialized, List<String> notes) {
+        Map<String, IProfile> profiles = new HashMap<>();
+        for(DiagramTypes.Specialize rule : rules) {
+            for(IArchimateElement element : copied) {
+                if(!rule.types().contains(element.eClass().getName())) {
+                    continue;
+                }
+                IProfile profile = profiles.computeIfAbsent(element.eClass().getName() + "/" + DuplicateNames.normalise(rule.name()), k -> {
+                    for(IProfile p : model.getProfiles()) {
+                        if(p.getConceptClass() == element.eClass() && DuplicateNames.normalise(p.getName()).equals(DuplicateNames.normalise(rule.name()))) {
+                            return p;
+                        }
+                    }
+                    IProfile p = F.createProfile();
+                    p.setName(rule.name());
+                    p.setConceptType(element.eClass().getName());
+                    p.setSpecialization(true);
+                    UUIDFactory.generateNewID(p);
+                    edits.add(new EditsCommand.Edit(() -> model.getProfiles().add(p), () -> model.getProfiles().remove(p)));
+                    return p;
+                });
+                if(element.getProfiles().contains(profile)) {
+                    continue;
+                }
+                if(!element.getProfiles().isEmpty()) {
+                    notes.add("\"" + element.getName() + "\" kept its specialization \"" + element.getProfiles().get(0).getName()
+                            + "\" (not changed to \"" + rule.name() + "\").");
+                    continue;
+                }
+                edits.add(new EditsCommand.Edit(() -> element.getProfiles().add(profile), () -> element.getProfiles().remove(profile)));
+                specialized.add(element.getName());
+            }
+        }
     }
 
     /** Applies the "connect" entries of a generation rule to the new view. */

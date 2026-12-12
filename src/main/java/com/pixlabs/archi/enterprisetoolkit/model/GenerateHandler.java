@@ -1,6 +1,7 @@
 package com.pixlabs.archi.enterprisetoolkit.model;
 
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Set;
 
 import org.eclipse.core.commands.AbstractHandler;
@@ -130,14 +131,26 @@ public class GenerateHandler extends AbstractHandler {
                     : "no generate rule makes a " + type.name() + " from " + (from == null ? "\"" + context.source().getName() + "\", which has no diagramType property." : "a " + from + " view."));
             name = type.name();
         }
+        // built before asking, so a missing required property stops it straight away
+        ViewGenerator.Generated generated = ViewGenerator.build(name, type.name(), generation == null ? null : context.source(), generation,
+                context.selected());
+        if(!generated.complete()) {
+            List<String> missing = generated.missing();
+            String list = String.join("\n", missing.subList(0, Math.min(20, missing.size())))
+                    + (missing.size() > 20 ? "\n... and " + (missing.size() - 20) + " more" : "");
+            MessageDialog.openError(shell, TITLE + " " + type.name(), "The view can't be generated: "
+                    + (missing.size() == 1 ? "this element misses a required property" : "these elements miss required properties")
+                    + " (generate rule \"" + generation.name() + "\"):\n\n" + list
+                    + "\n\nFill them in (e.g. with Set access channel) and generate again.");
+            return null;
+        }
         intro += " Choose its name and the folder it goes in.";
         GenerateDialog dialog = new GenerateDialog(shell, TITLE + " " + type.name(), intro, views, folder, name);
         if(dialog.open() != Window.OK) {
             return null;
         }
 
-        ViewGenerator.Generated generated = ViewGenerator.build(dialog.name(), type.name(), generation == null ? null : context.source(), generation,
-                context.selected());
+        generated.view().setName(dialog.name());
         var command = ViewGenerator.add(dialog.folder(), generated, TITLE + " " + type.name());
         if(context.model().getAdapter(CommandStack.class) instanceof CommandStack stack) {
             stack.execute(command);
@@ -152,10 +165,14 @@ public class GenerateHandler extends AbstractHandler {
             // the view is created; opening it is only a convenience
         }
         // no message when only existing elements were drawn: the view shows them
-        if(!generated.created().isEmpty() || !generated.notes().isEmpty()) {
+        if(!generated.created().isEmpty() || !generated.notes().isEmpty() || !generated.specialized().isEmpty()) {
             StringBuilder report = new StringBuilder();
+            if(!generated.specialized().isEmpty()) {
+                String profile = generation.specialize().stream().map(DiagramTypes.Specialize::name).distinct().reduce((a, b) -> a + "\", \"" + b).orElse("");
+                report.append("Specialized as \"").append(profile).append("\": ").append(String.join(", ", generated.specialized())).append(".");
+            }
             if(!generated.created().isEmpty()) {
-                report.append("Created ").append(generated.created().size() == 1 ? "1 element" : generated.created().size() + " elements")
+                report.append(report.length() == 0 ? "" : "\n\n").append("Created ").append(generated.created().size() == 1 ? "1 element" : generated.created().size() + " elements")
                         .append(", linked on the new view: ").append(String.join(", ", generated.created())).append(".");
             }
             for(String note : generated.notes()) {

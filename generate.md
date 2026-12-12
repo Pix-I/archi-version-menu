@@ -52,6 +52,8 @@ file is an array of rules:
 | `removeElements` | yes | The element types left out of the new view, written as in the rules: a type (`business-role` or `BusinessRole`), a group such as `$BusinessElements$`, `"any"`, or a list of them. |
 | `keepElements` | no | Element types kept even though `removeElements` names them. |
 | `connect` | no | Links elements of the new view to elements of another type, e.g. each application service to its application component (see below). |
+| `requiredProperties` | no | Properties the copied elements must have before the view can be generated (see below). |
+| `specialize` | no | An Archi specialization given to the copied elements of a type (see below). |
 | `description` | no | A note for whoever writes the rules; Archi doesn't show it. |
 
 ### Connect
@@ -85,6 +87,35 @@ target. Only the relationship type given counts: a component serving the service
 reused by a realization link. A relationship ArchiMate doesn't allow between the two types
 is not created; Generate says so. After generating, a message lists the elements it
 created; Edit > Undo removes the view and everything created with it.
+
+### Required properties
+
+```json
+"requiredProperties": [
+  { "elementType": "application-service", "properties": ["access-channel"] }
+]
+```
+
+Every element of `elementType` the new view would copy from the source view must have
+each property, with a value (an empty one counts as missing; upper and lower case of the
+name are ignored). Otherwise Generate stops before asking anything, and lists the elements
+and the properties they miss. Only the elements that would be copied count: with figures
+selected, only those.
+
+### Specialize
+
+```json
+"specialize": [
+  { "elementType": "application-service", "name": "Business support service" }
+]
+```
+
+Every element of `elementType` copied from the source view gets that Archi specialization
+(Tools > Specializations Manager). The specialization is created for the element's type
+when the model doesn't have one with that name, and reused when it does. An element that
+already has another specialization keeps it, and Generate says so. Elements added by
+`connect` are not specialized. A specialization belongs to the element, so it shows on
+every view; Edit > Undo removes it with the view.
 
 A pair of diagram types (from, to) can have one generate rule only. The build stops with a
 clear message when a rule names an unknown diagram type or element type, when `from`

@@ -1,0 +1,5 @@
+{
+  "propertyName": "access-channel",
+  "elementTypes": ["application-service"],
+  "values": ["customer", "anonymous", "employee"]
+}

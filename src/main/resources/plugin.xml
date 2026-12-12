@@ -94,6 +94,15 @@
                optional="true"/>
       </command>
       <command
+            id="com.pixlabs.archi.enterprisetoolkit.setAccessChannel"
+            name="%setAccessChannel.label">
+         <!-- The access channel value; absent means clear -->
+         <commandParameter
+               id="com.pixlabs.archi.enterprisetoolkit.setAccessChannel.value"
+               name="Value"
+               optional="true"/>
+      </command>
+      <command
             id="com.pixlabs.archi.enterprisetoolkit.setVital"
             name="%setVital.label">
          <!-- The value's name; absent means clear -->
@@ -117,7 +126,7 @@
             id="com.pixlabs.archi.enterprisetoolkit.statusPropertyTester"
             type="java.lang.Object"
             namespace="com.pixlabs.archi.enterprisetoolkit"
-            properties="statusApplicable"
+            properties="statusApplicable,accessChannelApplicable"
             class="com.pixlabs.archi.enterprisetoolkit.model.StatusPropertyTester"/>
       <!-- Model: "hasQuestions" is true for elements and relationships with questions (config/model/find-my-properties.json) -->
       <propertyTester
@@ -217,6 +226,9 @@
             class="com.pixlabs.archi.enterprisetoolkit.model.EditMarkdownHandler"/>
       <!-- Model: Set status (config/model/status.json) -->
       <handler
+            commandId="com.pixlabs.archi.enterprisetoolkit.setAccessChannel"
+            class="com.pixlabs.archi.enterprisetoolkit.model.SetAccessChannelHandler"/>
+      <handler
             commandId="com.pixlabs.archi.enterprisetoolkit.setStatus"
             class="com.pixlabs.archi.enterprisetoolkit.model.SetStatusHandler"/>
       <!-- Model: Set vital (config/model/vital.json) -->
@@ -292,6 +304,24 @@
                   id="com.pixlabs.archi.enterprisetoolkit.setStatus.tree.items"
                   class="com.pixlabs.archi.enterprisetoolkit.model.StatusMenuItems"/>
          </menu>
+         <!-- Set access channel, just under Set status: only for the element types in config/model/access-channel.json -->
+         <menu
+               id="com.pixlabs.archi.enterprisetoolkit.setAccessChannel.tree"
+               label="%setAccessChannel.label">
+            <visibleWhen checkEnabled="false">
+               <and>
+                  <test property="com.pixlabs.archi.enterprisetoolkit.featureEnabled" args="setAccessChannel" forcePluginActivation="true"/>
+                  <with variable="activeMenuSelection">
+                     <iterate ifEmpty="false" operator="or">
+                        <test property="com.pixlabs.archi.enterprisetoolkit.accessChannelApplicable" forcePluginActivation="true"/>
+                     </iterate>
+                  </with>
+               </and>
+            </visibleWhen>
+            <dynamic
+                  id="com.pixlabs.archi.enterprisetoolkit.setAccessChannel.tree.items"
+                  class="com.pixlabs.archi.enterprisetoolkit.model.AccessChannelMenuItems"/>
+         </menu>
          <!-- Set vital: only for the element types in config/model/vital.json -->
          <menu
                id="com.pixlabs.archi.enterprisetoolkit.setVital.tree"
@@ -360,6 +390,24 @@
             <dynamic
                   id="com.pixlabs.archi.enterprisetoolkit.setStatus.diagram.items"
                   class="com.pixlabs.archi.enterprisetoolkit.model.StatusMenuItems"/>
+         </menu>
+         <!-- Set access channel, just under Set status: only for the element types in config/model/access-channel.json -->
+         <menu
+               id="com.pixlabs.archi.enterprisetoolkit.setAccessChannel.diagram"
+               label="%setAccessChannel.label">
+            <visibleWhen checkEnabled="false">
+               <and>
+                  <test property="com.pixlabs.archi.enterprisetoolkit.featureEnabled" args="setAccessChannel" forcePluginActivation="true"/>
+                  <with variable="activeMenuSelection">
+                     <iterate ifEmpty="false" operator="or">
+                        <test property="com.pixlabs.archi.enterprisetoolkit.accessChannelApplicable" forcePluginActivation="true"/>
+                     </iterate>
+                  </with>
+               </and>
+            </visibleWhen>
+            <dynamic
+                  id="com.pixlabs.archi.enterprisetoolkit.setAccessChannel.diagram.items"
+                  class="com.pixlabs.archi.enterprisetoolkit.model.AccessChannelMenuItems"/>
          </menu>
          <!-- Set vital: only for the element types in config/model/vital.json -->
          <menu

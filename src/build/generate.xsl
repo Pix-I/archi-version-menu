@@ -34,6 +34,14 @@
       "connect": [ { "elementType": "application-service", "connectionType": "realization",
                      "source": "application-component", "name": "{name} component" } ]
   written <connect types relationship end="source" otherType name/>.
+  "requiredProperties" (optional): the elements of these types the new view would copy must
+  have these properties, not empty, or Generate stops and lists them:
+      "requiredProperties": [ { "elementType": "application-service", "properties": ["access-channel"] } ]
+  written <required types key/> per property.
+  "specialize" (optional): the elements of these types copied from the source view get this
+  Archi specialization (created when the model doesn't have it):
+      "specialize": [ { "elementType": "application-service", "name": "Business support service" } ]
+  written <specialize types name/>.
 
   XSLT 3.0: run by Saxon-HE at build time (see pom.xml).
 -->
@@ -54,6 +62,27 @@
    <xsl:param name="generateFiles" as="xs:string" required="yes"/>
    <xsl:param name="diagramTypesFile" as="xs:string" required="yes"/>
    <xsl:variable name="diagramTypes" select="f:diagramTypes($diagramTypesFile)"/>
+
+   <!-- An optional array of objects: its members -->
+   <xsl:function name="f:list" as="map(*)*">
+      <xsl:param name="value"/>
+      <xsl:param name="where" as="xs:string"/>
+      <xsl:param name="shape" as="xs:string"/>
+      <xsl:if test="exists($value) and (not($value instance of array(*)) or (some $v in $value?* satisfies not($v instance of map(*))))">
+         <xsl:message terminate="yes"><xsl:value-of select="$where"/> must be an array of <xsl:value-of select="$shape"/>.</xsl:message>
+      </xsl:if>
+      <xsl:sequence select="$value?*"/>
+   </xsl:function>
+
+   <!-- Stops the build on a field that isn't one of the keys -->
+   <xsl:function name="f:keys" as="empty-sequence()">
+      <xsl:param name="object" as="map(*)"/>
+      <xsl:param name="keys" as="xs:string*"/>
+      <xsl:param name="where" as="xs:string"/>
+      <xsl:for-each select="map:keys($object)[not(. = $keys)]">
+         <xsl:message terminate="yes"><xsl:value-of select="$where"/> has an unknown field "<xsl:value-of select="."/>": use <xsl:value-of select="for $k in $keys return '&quot;' || $k || '&quot;'" separator=", "/>.</xsl:message>
+      </xsl:for-each>
+   </xsl:function>
 
    <xsl:template match="/">
       <xsl:variable name="files" select="sort(tokenize($generateFiles, '/')[ends-with(lower-case(.), '.json')], (), function($f) { lower-case($f) })"/>
@@ -85,8 +114,8 @@
                <xsl:if test="not(. instance of map(*))">
                   <xsl:message terminate="yes"><xsl:value-of select="$where"/> must be an object.</xsl:message>
                </xsl:if>
-               <xsl:for-each select="map:keys(.)[not(. = ('diagramType', 'from', 'removeElements', 'keepElements', 'connect', 'description'))]">
-                  <xsl:message terminate="yes"><xsl:value-of select="$where"/> has an unknown field "<xsl:value-of select="."/>": use "diagramType", "from", "removeElements", "keepElements", "connect" and "description".</xsl:message>
+               <xsl:for-each select="map:keys(.)[not(. = ('diagramType', 'from', 'removeElements', 'keepElements', 'connect', 'requiredProperties', 'specialize', 'description'))]">
+                  <xsl:message terminate="yes"><xsl:value-of select="$where"/> has an unknown field "<xsl:value-of select="."/>": use "diagramType", "from", "removeElements", "keepElements", "connect", "requiredProperties", "specialize" and "description".</xsl:message>
                </xsl:for-each>
                <xsl:if test="exists(.?description) and not(.?description instance of xs:string)">
                   <xsl:message terminate="yes"><xsl:value-of select="$where"/> "description" must be text.</xsl:message>
@@ -131,6 +160,28 @@
                               name="{$label}"/>
                   </xsl:for-each>
                </xsl:variable>
+               <xsl:variable name="required" as="element()*">
+                  <xsl:for-each select="f:list(.?requiredProperties, $where || ' requiredProperties', '{ &quot;elementType&quot;: ..., &quot;properties&quot;: [...] }')">
+                     <xsl:variable name="rwhere" select="$where || ' requiredProperties ' || position()"/>
+                     <xsl:sequence select="f:keys(., ('elementType', 'properties'), $rwhere)"/>
+                     <xsl:if test="not(.?properties instance of array(*)) or array:size(.?properties) = 0
+                                   or (some $p in .?properties?* satisfies not($p instance of xs:string) or normalize-space($p) = '')">
+                        <xsl:message terminate="yes"><xsl:value-of select="$rwhere"/> "properties" must be a non-empty array of property names, e.g. ["access-channel"].</xsl:message>
+                     </xsl:if>
+                     <xsl:variable name="types" select="f:elementTypes(.?elementType, $rwhere || ' elementType')"/>
+                     <xsl:for-each select=".?properties?*">
+                        <required types="{$types}" key="{normalize-space(.)}"/>
+                     </xsl:for-each>
+                  </xsl:for-each>
+               </xsl:variable>
+               <xsl:variable name="specialize" as="element()*">
+                  <xsl:for-each select="f:list(.?specialize, $where || ' specialize', '{ &quot;elementType&quot;: ..., &quot;name&quot;: ... }')">
+                     <xsl:variable name="swhere" select="$where || ' specialize ' || position()"/>
+                     <xsl:sequence select="f:keys(., ('elementType', 'name'), $swhere)"/>
+                     <specialize types="{f:elementTypes(.?elementType, $swhere || ' elementType')}"
+                                 name="{normalize-space(f:text(.?name, $swhere || ' name', true()))}"/>
+                  </xsl:for-each>
+               </xsl:variable>
                <xsl:for-each select="$from">
                   <xsl:variable name="source" select="."/>
                   <xsl:for-each select="$to">
@@ -138,7 +189,7 @@
                         <xsl:message terminate="yes"><xsl:value-of select="$where"/>: "<xsl:value-of select="$source"/>" is not connected to "<xsl:value-of select="."/>". Add "<xsl:value-of select="."/>" to the connectedDiagrams of "<xsl:value-of select="$source"/>" in diagram-types.json.</xsl:message>
                      </xsl:if>
                      <generation name="{$name} {$n}" from="{$source}" to="{.}" remove="{$remove}" keep="{$keep}">
-                        <xsl:sequence select="$connect"/>
+                        <xsl:sequence select="$connect, $required, $specialize"/>
                      </generation>
                   </xsl:for-each>
                </xsl:for-each>

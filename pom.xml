@@ -36,7 +36,7 @@
   -->
   <groupId>com.pixlabs.archi</groupId>
   <artifactId>archi-enterprise-toolkit</artifactId>
-  <version>1.65.0</version>
+  <version>1.66.0</version>
   <packaging>jar</packaging>
   <name>archi-enterprise-toolkit</name>
 
@@ -64,6 +64,7 @@
     <find.my.properties.file>${config.dir}/model/find-my-properties.json</find.my.properties.file>
     <vital.file>${config.dir}/model/vital.json</vital.file>
     <status.file>${config.dir}/model/status.json</status.file>
+    <access.channel.file>${config.dir}/model/access-channel.json</access.channel.file>
     <swagger.import.file>${config.dir}/connectors/swagger-import.json</swagger.import.file>
     <swagger.samples.dir>${config.dir}/connectors/swagger</swagger.samples.dir>
     <repository.connector.file>${config.dir}/connectors/repository-connector.json</repository.connector.file>
@@ -234,6 +235,27 @@
                       classpathref="maven.plugin.classpath">
                   <factory name="net.sf.saxon.TransformerFactoryImpl"/>
                   <param name="status" expression="${status.url}"/>
+                </xslt>
+              </target>
+            </configuration>
+          </execution>
+          <!-- Expands config/model/access-channel.json into access-channel.xml (Set access channel menu),
+               with the same format as status.json -->
+          <execution>
+            <id>access-channel</id>
+            <phase>process-resources</phase>
+            <goals><goal>run</goal></goals>
+            <configuration>
+              <target>
+                <makeurl file="${access.channel.file}" property="access.channel.url"/>
+                <xslt in="${project.basedir}/src/build/status.xsl"
+                      out="${project.build.outputDirectory}/access-channel.xml"
+                      style="${project.basedir}/src/build/status.xsl"
+                      force="true"
+                      classpathref="maven.plugin.classpath">
+                  <factory name="net.sf.saxon.TransformerFactoryImpl"/>
+                  <param name="status" expression="${access.channel.url}"/>
+                  <param name="file" expression="access-channel.json"/>
                 </xslt>
               </target>
             </configuration>

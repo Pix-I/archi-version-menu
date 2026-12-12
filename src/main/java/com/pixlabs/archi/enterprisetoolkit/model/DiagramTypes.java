@@ -36,10 +36,15 @@ public final class DiagramTypes {
      * How a view of type to is generated from a view of type from: the elements of the
      * remove types are left out, except those of the keep types.
      */
-    public record Generation(String name, String from, String to, Set<String> remove, Set<String> keep, List<Connect> connects) {
+    public record Generation(String name, String from, String to, Set<String> remove, Set<String> keep, List<Connect> connects,
+            List<Required> required, List<Specialize> specialize) {
 
         public Generation(String name, String from, String to, Set<String> remove, Set<String> keep) {
             this(name, from, to, remove, keep, List.of());
+        }
+
+        public Generation(String name, String from, String to, Set<String> remove, Set<String> keep, List<Connect> connects) {
+            this(name, from, to, remove, keep, connects, List.of(), List.of());
         }
 
         /** Whether an element of this type (an EClass name, e.g. BusinessActor) is left out. */
@@ -60,6 +65,14 @@ public final class DiagramTypes {
         public String nameFor(String element) {
             return name.replace("{name}", element == null ? "" : element.strip()).strip();
         }
+    }
+
+    /** Elements of the types (EClass names) the new view copies must have the property, not empty. */
+    public record Required(Set<String> types, String key) {
+    }
+
+    /** Elements of the types copied from the source view get the Archi specialization (profile) name. */
+    public record Specialize(Set<String> types, String name) {
     }
 
     private static DiagramTypes instance;
@@ -173,8 +186,17 @@ public final class DiagramTypes {
                     connects.add(new Connect(words(c.getAttribute("types")), c.getAttribute("relationship"),
                             "source".equals(c.getAttribute("end")), c.getAttribute("otherType"), c.getAttribute("name")));
                 }
+                List<Required> required = new ArrayList<>();
+                for(Element r : children(g, "required")) {
+                    required.add(new Required(words(r.getAttribute("types")), r.getAttribute("key")));
+                }
+                List<Specialize> specialize = new ArrayList<>();
+                for(Element sp : children(g, "specialize")) {
+                    specialize.add(new Specialize(words(sp.getAttribute("types")), sp.getAttribute("name")));
+                }
                 result.add(new Generation(g.getAttribute("name"), g.getAttribute("from"), g.getAttribute("to"),
-                        words(g.getAttribute("remove")), words(g.getAttribute("keep")), List.copyOf(connects)));
+                        words(g.getAttribute("remove")), words(g.getAttribute("keep")), List.copyOf(connects),
+                        List.copyOf(required), List.copyOf(specialize)));
             }
         }
         return result;

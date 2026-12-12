@@ -29,6 +29,9 @@
   relationships (flow, flow-relationship or FlowRelationship); they
   are written as <type name="..."/> and allTypes is then false.
 
+  Also used for config/model/access-channel.json (Set access channel, $file names the file
+  in messages); there letters and colours are not used.
+
   The input document is ignored. XSLT 3.0: run by Saxon-HE at build time (see pom.xml).
 -->
 <xsl:stylesheet version="3.0"
@@ -43,6 +46,8 @@
    <xsl:include href="archi-elements.xsl"/>
 
    <xsl:param name="status" as="xs:string" required="yes"/>
+   <!-- The file's name in messages: status.json, or access-channel.json (Set access channel) -->
+   <xsl:param name="file" as="xs:string" select="'status.json'"/>
 
    <xsl:variable name="relationshipTypes" select="('AccessRelationship', 'AggregationRelationship', 'AssignmentRelationship',
          'AssociationRelationship', 'CompositionRelationship', 'FlowRelationship', 'InfluenceRelationship',
@@ -54,10 +59,10 @@
       <xsl:if test="not($config instance of map(*))
                     or not($config?propertyName instance of xs:string) or normalize-space($config?propertyName) = ''
                     or not($config?values instance of array(*)) or array:size($config?values) = 0">
-         <xsl:message terminate="yes">status.json: the file must be an object with a "propertyName" (text) and a non-empty "values" array.</xsl:message>
+         <xsl:message terminate="yes"><xsl:value-of select="$file"/>: the file must be an object with a "propertyName" (text) and a non-empty "values" array.</xsl:message>
       </xsl:if>
       <xsl:if test="exists($config?elementTypes) and not($config?elementTypes instance of array(*))">
-         <xsl:message terminate="yes">status.json: "elementTypes" must be an array such as ["application-component"] (or be left out for every element).</xsl:message>
+         <xsl:message terminate="yes"><xsl:value-of select="$file"/>: "elementTypes" must be an array such as ["application-component"] (or be left out for every element).</xsl:message>
       </xsl:if>
 
       <xsl:variable name="resolved" as="xs:string*">
@@ -72,7 +77,7 @@
                <xsl:when test="$pascal = $types"><xsl:sequence select="$pascal"/></xsl:when>
                <xsl:when test="map:contains($groups, $group)"><xsl:sequence select="$groups($group)"/></xsl:when>
                <xsl:otherwise>
-                  <xsl:message terminate="yes">status.json: unknown element type "<xsl:value-of select="$raw"/>". Use an Archi element name such as application-component or ApplicationComponent, a group such as $ApplicationElements$, or a relationship such as flow or flow-relationship.</xsl:message>
+                  <xsl:message terminate="yes"><xsl:value-of select="$file"/>: unknown element type "<xsl:value-of select="$raw"/>". Use an Archi element name such as application-component or ApplicationComponent, a group such as $ApplicationElements$, or a relationship such as flow or flow-relationship.</xsl:message>
                </xsl:otherwise>
             </xsl:choose>
          </xsl:for-each>
@@ -87,27 +92,27 @@
             <xsl:variable name="i" select="position()"/>
             <xsl:variable name="raw" select="if (. instance of map(*)) then .?name else ."/>
             <xsl:if test="not($raw instance of xs:string) or normalize-space($raw) = ''">
-               <xsl:message terminate="yes">status.json: value <xsl:value-of select="$i"/> must be a non-empty text, e.g. "Approved", or an object with a "name", e.g. { "name": "New", "letter": "N", "colour": "#1F8A4C" }.</xsl:message>
+               <xsl:message terminate="yes"><xsl:value-of select="$file"/>: value <xsl:value-of select="$i"/> must be a non-empty text, e.g. "Approved", or an object with a "name", e.g. { "name": "New", "letter": "N", "colour": "#1F8A4C" }.</xsl:message>
             </xsl:if>
             <xsl:variable name="name" select="normalize-space($raw)"/>
             <xsl:if test="count($values[lower-case(normalize-space(string(if (. instance of map(*)) then .?name else .))) = lower-case($name)]) gt 1">
-               <xsl:message terminate="yes">status.json: the value "<xsl:value-of select="$name"/>" is listed more than once.</xsl:message>
+               <xsl:message terminate="yes"><xsl:value-of select="$file"/>: the value "<xsl:value-of select="$name"/>" is listed more than once.</xsl:message>
             </xsl:if>
             <xsl:variable name="letter" select="if (. instance of map(*)) then .?letter else ()"/>
             <xsl:variable name="colour" select="if (. instance of map(*)) then .?colour else ()"/>
             <xsl:if test="exists($letter) != exists($colour)">
-               <xsl:message terminate="yes">status.json: the value "<xsl:value-of select="$name"/>" needs both a "letter" and a "colour" for its status note (or neither, for no note).</xsl:message>
+               <xsl:message terminate="yes"><xsl:value-of select="$file"/>: the value "<xsl:value-of select="$name"/>" needs both a "letter" and a "colour" for its status note (or neither, for no note).</xsl:message>
             </xsl:if>
             <xsl:if test="exists($letter) and (not($letter instance of xs:string) or normalize-space($letter) = '')">
-               <xsl:message terminate="yes">status.json: the value "<xsl:value-of select="$name"/>" has an empty "letter"; use a short text such as "N".</xsl:message>
+               <xsl:message terminate="yes"><xsl:value-of select="$file"/>: the value "<xsl:value-of select="$name"/>" has an empty "letter"; use a short text such as "N".</xsl:message>
             </xsl:if>
             <xsl:if test="exists($colour) and not(string($colour) instance of xs:string and matches(string($colour), '^#[0-9A-Fa-f]{6}$'))">
-               <xsl:message terminate="yes">status.json: the value "<xsl:value-of select="$name"/>" has colour "<xsl:value-of select="$colour"/>"; use a hex colour like #1F8A4C.</xsl:message>
+               <xsl:message terminate="yes"><xsl:value-of select="$file"/>: the value "<xsl:value-of select="$name"/>" has colour "<xsl:value-of select="$colour"/>"; use a hex colour like #1F8A4C.</xsl:message>
             </xsl:if>
             <xsl:if test=". instance of map(*)">
                <xsl:variable name="unknown" select="map:keys(.)[not(. = ('name', 'letter', 'colour'))]"/>
                <xsl:if test="exists($unknown)">
-                  <xsl:message terminate="yes">status.json: the value "<xsl:value-of select="$name"/>" has an unknown field "<xsl:value-of select="$unknown[1]"/>"; use "name", "letter" and "colour".</xsl:message>
+                  <xsl:message terminate="yes"><xsl:value-of select="$file"/>: the value "<xsl:value-of select="$name"/>" has an unknown field "<xsl:value-of select="$unknown[1]"/>"; use "name", "letter" and "colour".</xsl:message>
                </xsl:if>
             </xsl:if>
             <value name="{$name}">

@@ -37,22 +37,35 @@ public class StatusMenuItems extends CompoundContributionItem implements IWorkbe
         if(locator == null) {
             return new IContributionItem[0];
         }
-        StatusProperty status = StatusProperty.get();
+        StatusProperty status = property();
         String current = currentValue(status);
         List<IContributionItem> items = new ArrayList<>();
         for(String value : status.values()) {
             CommandContributionItemParameter parameter = new CommandContributionItemParameter(locator,
-                    COMMAND + ".value." + value, COMMAND, CommandContributionItem.STYLE_PUSH);
+                    command() + ".value." + value, command(), CommandContributionItem.STYLE_PUSH);
             parameter.label = value.equals(current) ? value + "   ✓" : value;
-            parameter.parameters = Map.of(SetStatusHandler.VALUE_PARAMETER, value);
+            parameter.parameters = Map.of(valueParameter(), value);
             items.add(new CommandContributionItem(parameter));
         }
         items.add(new Separator());
         CommandContributionItemParameter clear = new CommandContributionItemParameter(locator,
-                COMMAND + ".clear", COMMAND, CommandContributionItem.STYLE_PUSH);
+                command() + ".clear", command(), CommandContributionItem.STYLE_PUSH);
         clear.label = "Clear";
         items.add(new CommandContributionItem(clear));
         return items.toArray(new IContributionItem[0]);
+    }
+
+    /** The configuration of the menu (Set access channel overrides it). */
+    protected StatusProperty property() {
+        return StatusProperty.get();
+    }
+
+    protected String command() {
+        return COMMAND;
+    }
+
+    protected String valueParameter() {
+        return SetStatusHandler.VALUE_PARAMETER;
     }
 
     /** The status every selected element and relationship has, or null. */

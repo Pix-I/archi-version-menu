@@ -309,3 +309,10 @@ configuration kept elsewhere, use `-Dconfig.dir=<folder>`.
 * Generate connect (model): a generate rule can link elements of the new view to elements of another type, e.g. each
   application service to the application components that realize it, reusing existing relationships and creating
   a `<service> component` when there is none. See `generate.md`.
+* Set access channel (model): right-click application services > Set access channel (just under Set status) sets
+  their `access-channel` to one of the values of `config/model/access-channel.json` (same format as `status.json`),
+  or clears it. One undo step.
+* Generate required properties and specializations (model): a generate rule can require properties on the elements it
+  copies (`requiredProperties`, e.g. `access-channel` on application services: Generate stops and lists those
+  missing it) and give them an Archi specialization (`specialize`, e.g. "Business support service"). See
+  `generate.md`.

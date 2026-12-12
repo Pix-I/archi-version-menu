@@ -25,12 +25,16 @@ import com.pixlabs.archi.enterprisetoolkit.EditsCommand;
  * The "Set status" menu's configuration (config/model/status.json, built into
  * status.xml): the property it sets, its allowed values and, optionally, the element
  * and relationship types it applies to (every element and relationship when none are given).
+ * The "Set access channel" menu has the same configuration (config/model/access-channel.json,
+ * built into access-channel.xml): see {@link #accessChannel()}.
  */
 public final class StatusProperty {
 
     static final String CONFIG = "/status.xml";
+    static final String ACCESS_CHANNEL = "/access-channel.xml";
 
     private static StatusProperty instance;
+    private static StatusProperty accessChannel;
 
     private final String propertyName;
     private final Set<String> elementTypes;
@@ -50,10 +54,22 @@ public final class StatusProperty {
         return instance;
     }
 
+    /** The Set access channel configuration built into this bundle (read once). */
+    public static synchronized StatusProperty accessChannel() {
+        if(accessChannel == null) {
+            accessChannel = load(ACCESS_CHANNEL, "access-channel");
+        }
+        return accessChannel;
+    }
+
     static StatusProperty load() {
-        try(InputStream in = StatusProperty.class.getResourceAsStream(CONFIG)) {
+        return load(CONFIG, "Status");
+    }
+
+    static StatusProperty load(String resource, String defaultName) {
+        try(InputStream in = StatusProperty.class.getResourceAsStream(resource)) {
             if(in == null) {
-                return new StatusProperty("Status", Set.of(), List.of());
+                return new StatusProperty(defaultName, Set.of(), List.of());
             }
             DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
             factory.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
@@ -72,8 +88,8 @@ public final class StatusProperty {
             return new StatusProperty(root.getAttribute("propertyName"), all ? null : types, values);
         }
         catch(Exception ex) {
-            ILog.of(StatusProperty.class).error("Could not read " + CONFIG, ex);
-            return new StatusProperty("Status", Set.of(), List.of());
+            ILog.of(StatusProperty.class).error("Could not read " + resource, ex);
+            return new StatusProperty(defaultName, Set.of(), List.of());
         }
     }
 
