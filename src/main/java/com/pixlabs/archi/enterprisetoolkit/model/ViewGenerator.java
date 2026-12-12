@@ -203,6 +203,10 @@ public final class ViewGenerator {
         /** Elements created by this generation, by type and normalised name. */
         final Map<String, IArchimateElement> made = new HashMap<>();
 
+        /** The row at the bottom of the view new figures go in (-1 until the first one), and the x ranges used in it. */
+        int rowY = -1;
+        final List<int[]> row = new ArrayList<>();
+
         Connector(IArchimateDiagramModel view, IArchimateModel model) {
             this.view = view;
             this.model = model;
@@ -312,21 +316,62 @@ public final class ViewGenerator {
             return null;
         }
 
-        /** Draws the element next to the figure (above it, or below when there is no room), the nth one for that figure. */
+        /**
+         * Draws the element at the bottom of the view, in one row below everything the view
+         * held before connect ran: under the figure it links to (the nth one for that figure
+         * side by side), moved right when it would overlap one already placed in the row.
+         */
         private IDiagramModelArchimateObject place(IArchimateElement element, IDiagramModelArchimateObject next, int n) {
-            IBounds b = next.getBounds();
-            int w = b.getWidth() > 0 ? b.getWidth() : 120;
-            int h = b.getHeight() > 0 ? b.getHeight() : 55;
-            int y = b.getY() - h - GAP;
-            if(y < 0) {
-                y = b.getY() + h + GAP;
+            if(rowY < 0) {
+                int bottom = 0;
+                for(var it = view.eAllContents(); it.hasNext();) {
+                    if(it.next() instanceof IDiagramModelObject object) {
+                        int[] at = absolute(object);
+                        bottom = Math.max(bottom, at[1] + height(object.getBounds()));
+                    }
+                }
+                rowY = bottom + 2 * GAP;
             }
+            IBounds b = next.getBounds();
+            int w = width(b);
+            int h = height(b);
+            int x = absolute(next)[0] + n * (w + 20);
+            boolean moved = true;
+            while(moved) {
+                moved = false;
+                for(int[] used : row) {
+                    if(x < used[1] + 20 && x + w + 20 > used[0]) {
+                        x = used[1] + 20;
+                        moved = true;
+                    }
+                }
+            }
+            row.add(new int[] { x, x + w });
             IDiagramModelArchimateObject figure = F.createDiagramModelArchimateObject();
             figure.setArchimateElement(element);
-            figure.setBounds(b.getX() + n * (w + 20), y, w, h);
+            figure.setBounds(x, rowY, w, h);
             id(figure);
-            ((IDiagramModelContainer)next.eContainer()).getChildren().add(figure);
+            view.getChildren().add(figure);
             return figure;
+        }
+
+        /** The object's position on the view (its bounds are relative to its container). */
+        private static int[] absolute(IDiagramModelObject object) {
+            int x = 0;
+            int y = 0;
+            for(EObject o = object; o instanceof IDiagramModelObject d; o = o.eContainer()) {
+                x += d.getBounds().getX();
+                y += d.getBounds().getY();
+            }
+            return new int[] { x, y };
+        }
+
+        private static int width(IBounds b) {
+            return b.getWidth() > 0 ? b.getWidth() : 120;
+        }
+
+        private static int height(IBounds b) {
+            return b.getHeight() > 0 ? b.getHeight() : 55;
         }
 
         /** Draws the relationship between the figures, unless it already is. */

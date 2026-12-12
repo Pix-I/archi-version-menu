@@ -316,3 +316,5 @@ configuration kept elsewhere, use `-Dconfig.dir=<folder>`.
   copies (`requiredProperties`, e.g. `access-channel` on application services: Generate stops and lists those
   missing it) and give them an Archi specialization (`specialize`, e.g. "Business support service"). See
   `generate.md`.
+* Generate places the next layer at the bottom (model): the elements a generate rule's `connect` adds (e.g. the
+  application components) go in one row at the bottom of the new view, each under the element it links to.

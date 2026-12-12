@@ -74,13 +74,16 @@ file is an array of rules:
 For each element of `elementType` on the new view:
 
 * every relationship of `connectionType` the model already has between an element of the
-  `source` type and it is **reused**: drawn on the new view, with the other element (drawn
-  next to it when it isn't on the view yet). With several, all of them are drawn, side by
-  side;
+  `source` type and it is **reused**: drawn on the new view, with the other element. With
+  several, all of them are drawn;
 * when there is none, an element named `name` (`{name}` is the element's name, e.g.
   `Payments component`) is linked with a new relationship. An element of that type with
   that name is reused when the model has one (upper and lower case and extra spaces
   ignored); otherwise it is created.
+
+The elements `connect` adds to the view (the next layer) always go **at the bottom**: in
+one row below everything copied from the source view, each one under the element it links
+to, side by side when there are several, and moved right rather than overlapping another.
 
 Write `"target"` instead of `"source"` when the other element is the relationship's
 target. Only the relationship type given counts: a component serving the service isn't
