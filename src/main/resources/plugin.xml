@@ -18,9 +18,18 @@
       <command
             id="com.pixlabs.archi.enterprisetoolkit.checkRules"
             name="%checkRules.label">
-         <!-- The diagram type: a file name in config/model/rules/, without .json -->
+         <!-- The diagram type: one with rules in config/model/rules/ (their "diagramType") -->
          <commandParameter
                id="com.pixlabs.archi.enterprisetoolkit.checkRules.diagramType"
+               name="Diagram type"
+               optional="true"/>
+      </command>
+      <command
+            id="com.pixlabs.archi.enterprisetoolkit.generate"
+            name="%generate.label">
+         <!-- The diagram type: a name in config/model/diagram-types.json -->
+         <commandParameter
+               id="com.pixlabs.archi.enterprisetoolkit.generate.diagramType"
                name="Diagram type"
                optional="true"/>
       </command>
@@ -150,6 +159,10 @@
       <handler
             commandId="com.pixlabs.archi.enterprisetoolkit.checkRules"
             class="com.pixlabs.archi.enterprisetoolkit.model.CheckRulesHandler"/>
+      <!-- Model: Generate (config/model/diagram-types.json and config/model/generate/) -->
+      <handler
+            commandId="com.pixlabs.archi.enterprisetoolkit.generate"
+            class="com.pixlabs.archi.enterprisetoolkit.model.GenerateHandler"/>
       <!-- Model: Apply pattern (config/model/patterns.json) -->
       <handler
             commandId="com.pixlabs.archi.enterprisetoolkit.applyPattern"
@@ -441,6 +454,17 @@
                      id="com.pixlabs.archi.enterprisetoolkit.validate.diagram.items"
                      class="com.pixlabs.archi.enterprisetoolkit.model.ValidateMenuItems"/>
             </menu>
+            <!-- Generate: a view of a diagram type connected to this view's diagramType -->
+            <menu
+                  id="com.pixlabs.archi.enterprisetoolkit.generate.diagram"
+                  label="%generate.label">
+               <visibleWhen checkEnabled="false">
+                  <test property="com.pixlabs.archi.enterprisetoolkit.featureEnabled" args="generate" forcePluginActivation="true"/>
+               </visibleWhen>
+               <dynamic
+                     id="com.pixlabs.archi.enterprisetoolkit.generate.diagram.items"
+                     class="com.pixlabs.archi.enterprisetoolkit.model.GenerateMenuItems"/>
+            </menu>
             <!-- Check properties: incompatible property combinations (config/model/incompatible-properties.json) -->
             <command
                   commandId="com.pixlabs.archi.enterprisetoolkit.checkProperties"
@@ -596,6 +620,29 @@
                <dynamic
                      id="com.pixlabs.archi.enterprisetoolkit.validate.tree.items"
                      class="com.pixlabs.archi.enterprisetoolkit.model.ValidateMenuItems"/>
+            </menu>
+            <!-- Generate: a view of a diagram type, from the selected view or empty -->
+            <menu
+                  id="com.pixlabs.archi.enterprisetoolkit.generate.tree"
+                  label="%generate.label">
+               <visibleWhen checkEnabled="false">
+                  <and>
+                     <test property="com.pixlabs.archi.enterprisetoolkit.featureEnabled" args="generate" forcePluginActivation="true"/>
+                     <with variable="activeMenuSelection">
+                        <count value="1"/>
+                        <iterate ifEmpty="false" operator="or">
+                           <or>
+                              <instanceof value="com.archimatetool.model.IArchimateDiagramModel"/>
+                              <instanceof value="com.archimatetool.model.IFolder"/>
+                              <instanceof value="com.archimatetool.model.IArchimateModel"/>
+                           </or>
+                        </iterate>
+                     </with>
+                  </and>
+               </visibleWhen>
+               <dynamic
+                     id="com.pixlabs.archi.enterprisetoolkit.generate.tree.items"
+                     class="com.pixlabs.archi.enterprisetoolkit.model.GenerateMenuItems"/>
             </menu>
             <!-- Check properties: incompatible property combinations (config/model/incompatible-properties.json) -->
             <command

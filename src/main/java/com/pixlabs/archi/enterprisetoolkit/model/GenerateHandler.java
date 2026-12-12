@@ -1,0 +1,146 @@
+package com.pixlabs.archi.enterprisetoolkit.model;
+
+import org.eclipse.core.commands.AbstractHandler;
+import org.eclipse.core.commands.ExecutionEvent;
+import org.eclipse.core.runtime.ILog;
+import org.eclipse.gef.EditPart;
+import org.eclipse.gef.commands.CommandStack;
+import org.eclipse.jface.dialogs.MessageDialog;
+import org.eclipse.jface.window.Window;
+import org.eclipse.jface.viewers.ISelection;
+import org.eclipse.jface.viewers.IStructuredSelection;
+import org.eclipse.swt.widgets.Shell;
+import org.eclipse.ui.IWorkbenchPart;
+import org.eclipse.ui.handlers.HandlerUtil;
+
+import com.archimatetool.editor.diagram.IDiagramModelEditor;
+import com.archimatetool.editor.ui.services.EditorManager;
+import com.archimatetool.model.FolderType;
+import com.archimatetool.model.IArchimateDiagramModel;
+import com.archimatetool.model.IArchimateModel;
+import com.archimatetool.model.IArchimateModelObject;
+import com.archimatetool.model.IFolder;
+import com.pixlabs.archi.enterprisetoolkit.model.DiagramTypes.DiagramType;
+import com.pixlabs.archi.enterprisetoolkit.model.DiagramTypes.Generation;
+
+/**
+ * Archi Toolbox > Generate > (diagram type): creates a view of that diagram type in a
+ * folder the user chooses. When a view is selected (or open) and a rule of
+ * config/model/generate/ generates the type from that view's type, the new view is built
+ * from it (see {@link ViewGenerator}); otherwise it is empty. One undoable step.
+ */
+public class GenerateHandler extends AbstractHandler {
+
+    /** The diagram type's name, set by the Generate submenu items. */
+    public static final String DIAGRAM_TYPE_PARAMETER = "com.pixlabs.archi.enterprisetoolkit.generate.diagramType";
+
+    static final String TITLE = "Generate";
+
+    /** Where Generate was asked from: the model, the selected or open view (or null), and the selected folder (or null). */
+    record Context(IArchimateModel model, IArchimateDiagramModel source, IFolder folder) {
+    }
+
+    /** The context of a selection in the model tree, or of the diagram editor that is the part. */
+    static Context context(IWorkbenchPart part, ISelection selection) {
+        IArchimateModel model = null;
+        IArchimateDiagramModel source = null;
+        IFolder folder = null;
+        if(selection instanceof IStructuredSelection structured && !structured.isEmpty()) {
+            for(Object item : structured.toList()) {
+                Object object = item instanceof EditPart editPart ? editPart.getModel() : item;
+                if(object instanceof IArchimateModel m) {
+                    model = model == null ? m : model;
+                }
+                else if(object instanceof IArchimateModelObject o && o.getArchimateModel() != null) {
+                    model = model == null ? o.getArchimateModel() : model;
+                }
+                if(object instanceof IFolder f && folder == null) {
+                    folder = f;
+                }
+            }
+            if(structured.size() == 1 && structured.getFirstElement() instanceof IArchimateDiagramModel view) {
+                source = view;
+            }
+        }
+        if(source == null && part instanceof IDiagramModelEditor editor && editor.getModel() instanceof IArchimateDiagramModel view) {
+            source = view;
+            model = view.getArchimateModel();
+        }
+        return model == null ? null : new Context(model, source, folder);
+    }
+
+    @Override
+    public Object execute(ExecutionEvent event) {
+        Shell shell = HandlerUtil.getActiveShell(event);
+        DiagramTypes types;
+        try {
+            types = DiagramTypes.get();
+        }
+        catch(Exception ex) {
+            ILog.of(GenerateHandler.class).error("Could not read the diagram types", ex);
+            MessageDialog.openError(shell, TITLE, "Could not read the diagram types:\n" + ex.getMessage());
+            return null;
+        }
+        DiagramType type = types.named(event.getParameter(DIAGRAM_TYPE_PARAMETER));
+        if(type == null) {
+            MessageDialog.openInformation(shell, TITLE, types.types().isEmpty()
+                    ? "No diagram types are configured: add them to config/model/diagram-types.json."
+                    : "Choose a diagram type in the Generate menu.");
+            return null;
+        }
+        Context context = context(HandlerUtil.getActivePart(event), HandlerUtil.getCurrentSelection(event));
+        if(context == null) {
+            MessageDialog.openInformation(shell, TITLE, "Select a model, a folder or a view to generate the view in.");
+            return null;
+        }
+
+        IFolder views = context.model().getFolder(FolderType.DIAGRAMS);
+        IFolder folder = inViews(context.folder(), views) ? context.folder()
+                : context.source() != null && context.source().eContainer() instanceof IFolder f ? f : views;
+        String from = context.source() == null ? null : DiagramTypes.typeOf(context.source());
+        Generation generation = context.source() == null ? null : types.generation(from, type.name());
+
+        String intro;
+        String name;
+        if(generation != null) {
+            intro = "The view is built from \"" + context.source().getName() + "\" (" + from + "), following the generate rule \""
+                    + generation.name() + "\".";
+            name = context.source().getName() + " - " + type.name();
+        }
+        else {
+            intro = "The view is empty: " + (context.source() == null ? "no view is selected."
+                    : "no generate rule makes a " + type.name() + " from " + (from == null ? "\"" + context.source().getName() + "\", which has no diagramType property." : "a " + from + " view."));
+            name = type.name();
+        }
+        intro += " Choose its name and the folder it goes in.";
+        GenerateDialog dialog = new GenerateDialog(shell, TITLE + " " + type.name(), intro, views, folder, name);
+        if(dialog.open() != Window.OK) {
+            return null;
+        }
+
+        ViewGenerator.Generated generated = ViewGenerator.build(dialog.name(), type.name(), generation == null ? null : context.source(), generation);
+        var command = ViewGenerator.add(dialog.folder(), generated.view(), TITLE + " " + type.name());
+        if(context.model().getAdapter(CommandStack.class) instanceof CommandStack stack) {
+            stack.execute(command);
+        }
+        else {
+            command.execute();
+        }
+        try {
+            EditorManager.openDiagramEditor(generated.view());
+        }
+        catch(RuntimeException ex) {
+            // the view is created; opening it is only a convenience
+        }
+        return null;
+    }
+
+    private static boolean inViews(IFolder folder, IFolder views) {
+        for(Object o = folder; o instanceof IFolder f; o = f.eContainer()) {
+            if(f == views) {
+                return true;
+            }
+        }
+        return false;
+    }
+}

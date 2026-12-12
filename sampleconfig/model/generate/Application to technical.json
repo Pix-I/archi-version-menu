@@ -1,0 +1,8 @@
+[
+  {
+    "diagramType": ["Technical Architecture Diagram"],
+    "from": ["Application Architecture Diagram"],
+    "removeElements": ["$BusinessElements$"],
+    "description": "Starts the technical view from the application one: every business element is left out."
+  }
+]

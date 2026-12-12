@@ -5,27 +5,30 @@
 
     <rules>
        <diagramType name="Application Architecture Diagram">
-          <rule number="1" sourceTypes="ApplicationComponent" relationships="ServingRelationship"
+          <rule number="Application Architecture Diagram 1" sourceTypes="ApplicationComponent" relationships="ServingRelationship"
                 targetTypes="ApplicationComponent" severity="error" reason="...">
              <source key="Vital" value="global"/>
              <target key="Status" value="New"/>
              <fix type="create-object" name="{target} service" elementType="ApplicationService"
                   sourceRelationship="ServingRelationship" targetRelationship="RealizationRelationship"/>
           </rule>
-          <viewRule number="2" types="ApplicationComponent" max="9" severity="warning" reason="...">
+          <viewRule number="Application Architecture Diagram 2" types="ApplicationComponent" max="9" severity="warning" reason="...">
              <source key="Status" value="New"/>
           </viewRule>
-          <elementRule number="3" types="ApplicationService" severity="error" reason="...">
+          <elementRule number="Application Architecture Diagram 3" types="ApplicationService" severity="error" reason="...">
              <required key="Owner"/>
              <link relationships="RealizationRelationship" types="ApplicationComponent"/>
           </elementRule>
        </diagramType>
     </rules>
 
-  Each file is one diagram type: its name without .json is the diagram type (shown in
-  the Validate menu), and it holds an array of rules; see rules.md for the full description:
+  Each file holds an array of rules; each rule lists the diagram types it belongs to
+  ("diagramType", names from diagram-types.json, $diagramTypesFile). The rules of every
+  file are grouped into one <diagramType> per type (in diagram-types.json order), and
+  number="<file name> <n>" names a rule in the Validate window. See rules.md:
     [
       {
+        "diagramType": ["Application Architecture Diagram"],
         "elementType": "application-component",
         "elementProperties": [ { "key": "Vital", "value": "global" } ],
         "connectionType": "serving-relationship",
@@ -90,115 +93,17 @@
       exclude-result-prefixes="#all">
    <xsl:output method="xml" encoding="UTF-8" indent="yes"/>
 
-   <!-- $groups and $allElements: Archi's element names -->
-   <xsl:include href="archi-elements.xsl"/>
+   <!-- f:elementTypes, f:elementType, f:relationships: Archi's element and relationship names -->
+   <xsl:include href="types-common.xsl"/>
+   <!-- f:diagramTypes, f:diagramTypeNames: the diagram types of diagram-types.json -->
+   <xsl:include href="diagram-types-common.xsl"/>
 
    <!-- The rules folder (a URL ending in /) and its file names, separated by "/" -->
    <xsl:param name="rulesDir" as="xs:string" required="yes"/>
    <xsl:param name="rulesFiles" as="xs:string" required="yes"/>
-
-   <xsl:variable name="types" select="($allElements, 'Grouping', 'Junction')"/>
-   <xsl:variable name="relationships" select="('AccessRelationship', 'AggregationRelationship', 'AssignmentRelationship',
-         'AssociationRelationship', 'CompositionRelationship', 'FlowRelationship', 'InfluenceRelationship',
-         'RealizationRelationship', 'ServingRelationship', 'SpecializationRelationship', 'TriggeringRelationship')"/>
-
-   <!-- application-component -> ApplicationComponent -->
-   <xsl:function name="f:pascal" as="xs:string">
-      <xsl:param name="raw" as="xs:string"/>
-      <xsl:sequence select="string-join(for $part in tokenize($raw, '-') return upper-case(substring($part, 1, 1)) || substring($part, 2))"/>
-   </xsl:function>
-
-   <!-- elementType / targetElementType: one type or group, "any", or an array of them -->
-   <xsl:function name="f:elementTypes" as="xs:string*">
-      <xsl:param name="value"/>
-      <xsl:param name="where" as="xs:string"/>
-      <xsl:choose>
-         <xsl:when test="$value instance of array(*)">
-            <xsl:if test="array:size($value) = 0">
-               <xsl:message terminate="yes"><xsl:value-of select="$where"/> is an empty array.</xsl:message>
-            </xsl:if>
-            <xsl:sequence select="distinct-values(for $v in $value?* return f:elementTypeOrGroup($v, $where))"/>
-         </xsl:when>
-         <xsl:otherwise>
-            <xsl:sequence select="f:elementTypeOrGroup($value, $where)"/>
-         </xsl:otherwise>
-      </xsl:choose>
-   </xsl:function>
-
-   <xsl:function name="f:elementTypeOrGroup" as="xs:string*">
-      <xsl:param name="value"/>
-      <xsl:param name="where" as="xs:string"/>
-      <xsl:variable name="raw" select="if ($value instance of xs:string) then normalize-space($value) else ''"/>
-      <xsl:variable name="pascal" select="f:pascal($raw)"/>
-      <xsl:variable name="group" select="if (starts-with($raw, '$')) then $raw else '$' || $pascal || '$'"/>
-      <xsl:choose>
-         <xsl:when test="$raw = ''">
-            <xsl:message terminate="yes"><xsl:value-of select="$where"/> is missing (text).</xsl:message>
-         </xsl:when>
-         <xsl:when test="lower-case($raw) = 'any'"><xsl:sequence select="$types"/></xsl:when>
-         <xsl:when test="$pascal = $types"><xsl:sequence select="$pascal"/></xsl:when>
-         <xsl:when test="map:contains($groups, $group)"><xsl:sequence select="$groups($group)"/></xsl:when>
-         <xsl:otherwise>
-            <xsl:message terminate="yes"><xsl:value-of select="$where"/> "<xsl:value-of select="$raw"/>" is not an Archi element type. Use a name such as application-component or ApplicationComponent, a group such as $ApplicationElements$, or "any".</xsl:message>
-         </xsl:otherwise>
-      </xsl:choose>
-   </xsl:function>
-
-   <xsl:function name="f:relationship" as="xs:string">
-      <xsl:param name="value"/>
-      <xsl:param name="where" as="xs:string"/>
-      <xsl:variable name="raw" select="if ($value instance of xs:string) then normalize-space($value) else ''"/>
-      <xsl:variable name="pascal" select="f:pascal($raw)"/>
-      <xsl:variable name="full" select="if (ends-with($pascal, 'Relationship')) then $pascal else $pascal || 'Relationship'"/>
-      <xsl:choose>
-         <xsl:when test="$full = $relationships"><xsl:sequence select="$full"/></xsl:when>
-         <xsl:otherwise>
-            <xsl:message terminate="yes"><xsl:value-of select="$where"/> "<xsl:value-of select="$raw"/>" is not an Archi relationship. Use "any" or one of: <xsl:value-of select="for $r in $relationships return lower-case(replace(substring-before($r, 'Relationship'), '([a-z])([A-Z])', '$1-$2')) || '-relationship'" separator=", "/>.</xsl:message>
-         </xsl:otherwise>
-      </xsl:choose>
-   </xsl:function>
-
-   <!-- connectionType: one relationship, an array of them, "any", or { "except": [...] } -->
-   <xsl:function name="f:relationships" as="xs:string+">
-      <xsl:param name="value"/>
-      <xsl:param name="where" as="xs:string"/>
-      <xsl:choose>
-         <xsl:when test="$value instance of xs:string and lower-case(normalize-space($value)) = 'any'">
-            <xsl:sequence select="$relationships"/>
-         </xsl:when>
-         <xsl:when test="$value instance of map(*)">
-            <xsl:if test="not(map:keys($value) = 'except') or count(map:keys($value)) ne 1">
-               <xsl:message terminate="yes"><xsl:value-of select="$where"/> as an object must be { "except": [ ... ] }.</xsl:message>
-            </xsl:if>
-            <xsl:variable name="left" select="$relationships[not(. = f:relationships($value?except, $where || ' except'))]"/>
-            <xsl:if test="empty($left)">
-               <xsl:message terminate="yes"><xsl:value-of select="$where"/> excepts every relationship.</xsl:message>
-            </xsl:if>
-            <xsl:sequence select="$left"/>
-         </xsl:when>
-         <xsl:when test="$value instance of array(*)">
-            <xsl:if test="array:size($value) = 0">
-               <xsl:message terminate="yes"><xsl:value-of select="$where"/> is an empty array.</xsl:message>
-            </xsl:if>
-            <xsl:sequence select="distinct-values(for $v in $value?* return f:relationship($v, $where))"/>
-         </xsl:when>
-         <xsl:otherwise>
-            <xsl:sequence select="f:relationship($value, $where)"/>
-         </xsl:otherwise>
-      </xsl:choose>
-   </xsl:function>
-
-   <!-- One element type, not a group (the type of an object to create) -->
-   <xsl:function name="f:elementType" as="xs:string">
-      <xsl:param name="value"/>
-      <xsl:param name="where" as="xs:string"/>
-      <xsl:variable name="raw" select="if ($value instance of xs:string) then normalize-space($value) else ''"/>
-      <xsl:variable name="pascal" select="f:pascal($raw)"/>
-      <xsl:if test="not($pascal = $allElements)">
-         <xsl:message terminate="yes"><xsl:value-of select="$where"/> "<xsl:value-of select="$raw"/>" must be one Archi element type, such as application-service.</xsl:message>
-      </xsl:if>
-      <xsl:sequence select="$pascal"/>
-   </xsl:function>
+   <!-- config/model/diagram-types.json (a URL): the diagram types a rule's "diagramType" names -->
+   <xsl:param name="diagramTypesFile" as="xs:string" required="yes"/>
+   <xsl:variable name="diagramTypes" select="f:diagramTypes($diagramTypesFile)"/>
 
    <xsl:function name="f:text" as="xs:string?">
       <xsl:param name="value"/>
@@ -364,18 +269,15 @@
    </xsl:function>
 
    <xsl:template match="/">
-      <!-- One file per diagram type, in name order -->
+      <!-- Every rule of every file (in file name order), with an <in name/> per diagram type it belongs to -->
       <xsl:variable name="files" select="sort(tokenize($rulesFiles, '/')[ends-with(lower-case(.), '.json')], (), function($f) { lower-case($f) })"/>
-      <rules>
+      <xsl:variable name="all" as="element()*">
          <xsl:for-each select="$files">
             <xsl:variable name="file" select="."/>
             <xsl:variable name="name" select="normalize-space(replace($file, '\.[jJ][sS][oO][nN]$', ''))"/>
             <xsl:variable name="label" select="'rules/' || $file"/>
             <xsl:if test="$name = ''">
-               <xsl:message terminate="yes"><xsl:value-of select="$label"/>: the file name is the diagram type, so it can't be empty.</xsl:message>
-            </xsl:if>
-            <xsl:if test="count($files[lower-case(normalize-space(replace(., '\.[jJ][sS][oO][nN]$', ''))) = lower-case($name)]) gt 1">
-               <xsl:message terminate="yes"><xsl:value-of select="$label"/>: another file has the same name (upper and lower case count as the same).</xsl:message>
+               <xsl:message terminate="yes"><xsl:value-of select="$label"/>: the file name names the rules in the Validate window, so it can't be empty.</xsl:message>
             </xsl:if>
             <xsl:variable name="text" as="xs:string">
                <xsl:try select="unparsed-text(resolve-uri(encode-for-uri($file), $rulesDir), 'UTF-8')">
@@ -392,10 +294,9 @@
                </xsl:try>
             </xsl:variable>
             <xsl:if test="not($rulesOfType instance of array(*))">
-               <xsl:message terminate="yes"><xsl:value-of select="$label"/>: the file must be an array of rules: [ { "elementType": ..., "connectionType": ..., "targetElementType": ... } ].</xsl:message>
+               <xsl:message terminate="yes"><xsl:value-of select="$label"/>: the file must be an array of rules: [ { "diagramType": [...], "elementType": ..., "connectionType": ..., "targetElementType": ... } ].</xsl:message>
             </xsl:if>
 
-            <diagramType name="{$name}">
                <xsl:for-each select="$rulesOfType?*">
                   <xsl:variable name="n" select="position()"/>
                   <xsl:variable name="where" select="$label || ': rule ' || $n"/>
@@ -415,6 +316,11 @@
                   <xsl:if test="exists(.?reason) and not(.?reason instance of xs:string)">
                      <xsl:message terminate="yes"><xsl:value-of select="$where"/> "reason" must be text.</xsl:message>
                   </xsl:if>
+                  <xsl:variable name="in" as="element()+">
+                     <xsl:for-each select="f:diagramTypeNames(.?diagramType, $where, $diagramTypes)">
+                        <in name="{.}"/>
+                     </xsl:for-each>
+                  </xsl:variable>
                   <xsl:choose>
                   <xsl:when test="map:contains(., 'count')">
                      <!-- a view rule: how many elements of these types the view may hold -->
@@ -429,13 +335,14 @@
                      <xsl:if test="exists($min) and exists($max) and $min gt $max">
                         <xsl:message terminate="yes"><xsl:value-of select="$where"/> "min" (<xsl:value-of select="$min"/>) is more than "max" (<xsl:value-of select="$max"/>).</xsl:message>
                      </xsl:if>
-                     <viewRule number="{$n}" types="{f:elementTypes(.?count, $where || ' count')}" severity="{$severity}">
+                     <viewRule number="{$name} {$n}" types="{f:elementTypes(.?count, $where || ' count')}" severity="{$severity}">
                         <xsl:if test="exists($min)"><xsl:attribute name="min" select="$min"/></xsl:if>
                         <xsl:if test="exists($max)"><xsl:attribute name="max" select="$max"/></xsl:if>
                         <xsl:if test="exists(.?reason)">
                            <xsl:attribute name="reason" select="normalize-space(.?reason)"/>
                         </xsl:if>
                         <xsl:sequence select="f:properties(.?elementProperties, 'source', $where || ' elementProperties')"/>
+                        <xsl:sequence select="$in"/>
                      </viewRule>
                   </xsl:when>
                   <xsl:when test="map:contains(., 'requiredLink') or map:contains(., 'realName') or (not(map:contains(., 'connectionType')) and (map:contains(., 'requiredProperties') or f:changeType(.?fix)))">
@@ -452,7 +359,7 @@
                      <xsl:if test="not(.?realName = true()) and empty(.?requiredProperties) and empty(.?requiredLink) and not(f:changeType(.?fix))">
                         <xsl:message terminate="yes"><xsl:value-of select="$where"/> checks nothing: an element rule needs "requiredProperties", "requiredLink", "realName": true or a "change-type" fix.</xsl:message>
                      </xsl:if>
-                     <elementRule number="{$n}" types="{f:elementTypes(.?elementType, $where || ' elementType')}" severity="{$severity}">
+                     <elementRule number="{$name} {$n}" types="{f:elementTypes(.?elementType, $where || ' elementType')}" severity="{$severity}">
                         <xsl:if test=".?realName = true()"><xsl:attribute name="realName" select="'true'"/></xsl:if>
                         <xsl:if test="exists(.?reason)">
                            <xsl:attribute name="reason" select="normalize-space(.?reason)"/>
@@ -461,13 +368,14 @@
                         <xsl:sequence select="f:required(.?requiredProperties, $where || ' requiredProperties')"/>
                         <xsl:sequence select="f:link(.?requiredLink, $where || ' requiredLink')"/>
                         <xsl:sequence select="f:fix(.?fix, $where || ' fix')"/>
+                        <xsl:sequence select="$in"/>
                      </elementRule>
                   </xsl:when>
                   <xsl:otherwise>
                   <xsl:if test="f:changeType(.?fix)">
                      <xsl:message terminate="yes"><xsl:value-of select="$where"/> has a "change-type" fix, which changes an element: it is for element rules, so leave out "connectionType" and the other connection fields.</xsl:message>
                   </xsl:if>
-                  <rule number="{$n}"
+                  <rule number="{$name} {$n}"
                         sourceTypes="{f:elementTypes(.?elementType, $where || ' elementType')}"
                         relationships="{f:relationships(.?connectionType, $where || ' connectionType')}"
                         targetTypes="{f:elementTypes(.?targetElementType, $where || ' targetElementType')}"
@@ -480,11 +388,27 @@
                      <xsl:sequence select="f:properties(.?connectionProperties, 'connection', $where || ' connectionProperties')"/>
                      <xsl:sequence select="f:required(.?requiredProperties, $where || ' requiredProperties')"/>
                      <xsl:sequence select="f:fix(.?fix, $where || ' fix')"/>
+                     <xsl:sequence select="$in"/>
                   </rule>
                   </xsl:otherwise>
                   </xsl:choose>
                </xsl:for-each>
-            </diagramType>
+         </xsl:for-each>
+      </xsl:variable>
+      <!-- One <diagramType> per diagram type that has rules, in diagram-types.json order -->
+      <rules>
+         <xsl:for-each select="$diagramTypes">
+            <xsl:variable name="type" select="?name"/>
+            <xsl:variable name="rulesOfType" select="$all[in/@name = $type]"/>
+            <xsl:if test="exists($rulesOfType)">
+               <diagramType name="{$type}">
+                  <xsl:for-each select="$rulesOfType">
+                     <xsl:copy>
+                        <xsl:sequence select="@*, * except in"/>
+                     </xsl:copy>
+                  </xsl:for-each>
+               </diagramType>
+            </xsl:if>
          </xsl:for-each>
       </rules>
    </xsl:template>

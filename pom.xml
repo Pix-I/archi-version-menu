@@ -36,7 +36,7 @@
   -->
   <groupId>com.pixlabs.archi</groupId>
   <artifactId>archi-enterprise-toolkit</artifactId>
-  <version>1.62.0</version>
+  <version>1.63.0</version>
   <packaging>jar</packaging>
   <name>archi-enterprise-toolkit</name>
 
@@ -55,6 +55,8 @@
     <snakeyaml.version>2.7</snakeyaml.version>
     <frameworks.file>${config.dir}/model/frameworks.json</frameworks.file>
     <rules.dir>${config.dir}/model/rules</rules.dir>
+    <diagram.types.file>${config.dir}/model/diagram-types.json</diagram.types.file>
+    <generate.dir>${config.dir}/model/generate</generate.dir>
     <patterns.file>${config.dir}/model/patterns.json</patterns.file>
     <folder.structures.file>${config.dir}/model/folder-structures.json</folder.structures.file>
     <init.folder.file>${config.dir}/model/init-folder.json</init.folder.file>
@@ -140,12 +142,14 @@
                   <condition><available file="${config.dir}/model/rules.json"/></condition>
                 </fail>
                 <mkdir dir="${config.dir}"/>
-                <!-- model/rules/ is copied only when config/ has no rules folder yet, so a diagram
-                     type a client deleted doesn't come back -->
+                <!-- model/rules/ and model/generate/ are copied only when config/ doesn't have the
+                     folder yet, so a rules file a client deleted doesn't come back -->
                 <condition property="config.rules.present"><available file="${config.dir}/model/rules" type="dir"/></condition>
+                <condition property="config.generate.present"><available file="${config.dir}/model/generate" type="dir"/></condition>
                 <fileset id="config.missing" dir="${sampleconfig.dir}">
                   <present present="srconly" targetdir="${config.dir}"/>
                   <exclude name="model/rules/**" if:set="config.rules.present"/>
+                  <exclude name="model/generate/**" if:set="config.generate.present"/>
                 </fileset>
                 <pathconvert property="config.missing.list" refid="config.missing" pathsep="${line.separator}  ">
                   <map from="${sampleconfig.dir}${file.separator}" to=""/>
@@ -234,8 +238,27 @@
               </target>
             </configuration>
           </execution>
-          <!-- Expands config/model/rules/*.json into rules.xml in the jar (one Validate item per file:
-               the file name, without .json, is the diagram type) -->
+          <!-- Expands config/model/diagram-types.json into diagram-types.xml (Archi Toolbox > Generate) -->
+          <execution>
+            <id>diagram-types</id>
+            <phase>process-resources</phase>
+            <goals><goal>run</goal></goals>
+            <configuration>
+              <target>
+                <makeurl file="${diagram.types.file}" property="diagram.types.url" validate="false"/>
+                <xslt in="${project.basedir}/src/build/diagram-types.xsl"
+                      out="${project.build.outputDirectory}/diagram-types.xml"
+                      style="${project.basedir}/src/build/diagram-types.xsl"
+                      force="true"
+                      classpathref="maven.plugin.classpath">
+                  <factory name="net.sf.saxon.TransformerFactoryImpl"/>
+                  <param name="diagramTypesFile" expression="${diagram.types.url}"/>
+                </xslt>
+              </target>
+            </configuration>
+          </execution>
+          <!-- Expands config/model/rules/*.json into rules.xml in the jar, grouped by the diagram
+               types of each rule's "diagramType" (one Validate item per diagram type with rules) -->
           <execution>
             <id>rules</id>
             <phase>process-resources</phase>
@@ -244,6 +267,7 @@
               <target>
                 <mkdir dir="${rules.dir}"/>
                 <makeurl file="${rules.dir}" property="rules.dir.url" validate="false"/>
+                <makeurl file="${diagram.types.file}" property="diagram.types.url" validate="false"/>
                 <!-- the file names, separated by "/" (a file name can't contain one) -->
                 <pathconvert property="rules.files" pathsep="/">
                   <fileset dir="${rules.dir}" includes="*.json"/>
@@ -257,6 +281,34 @@
                   <factory name="net.sf.saxon.TransformerFactoryImpl"/>
                   <param name="rulesDir" expression="${rules.dir.url}"/>
                   <param name="rulesFiles" expression="${rules.files}"/>
+                  <param name="diagramTypesFile" expression="${diagram.types.url}"/>
+                </xslt>
+              </target>
+            </configuration>
+          </execution>
+          <!-- Expands config/model/generate/*.json into generate.xml (Archi Toolbox > Generate) -->
+          <execution>
+            <id>generate</id>
+            <phase>process-resources</phase>
+            <goals><goal>run</goal></goals>
+            <configuration>
+              <target>
+                <mkdir dir="${generate.dir}"/>
+                <makeurl file="${generate.dir}" property="generate.dir.url" validate="false"/>
+                <makeurl file="${diagram.types.file}" property="diagram.types.url" validate="false"/>
+                <pathconvert property="generate.files" pathsep="/">
+                  <fileset dir="${generate.dir}" includes="*.json"/>
+                  <flattenmapper/>
+                </pathconvert>
+                <xslt in="${project.basedir}/src/build/generate.xsl"
+                      out="${project.build.outputDirectory}/generate.xml"
+                      style="${project.basedir}/src/build/generate.xsl"
+                      force="true"
+                      classpathref="maven.plugin.classpath">
+                  <factory name="net.sf.saxon.TransformerFactoryImpl"/>
+                  <param name="generateDir" expression="${generate.dir.url}"/>
+                  <param name="generateFiles" expression="${generate.files}"/>
+                  <param name="diagramTypesFile" expression="${diagram.types.url}"/>
                 </xslt>
               </target>
             </configuration>

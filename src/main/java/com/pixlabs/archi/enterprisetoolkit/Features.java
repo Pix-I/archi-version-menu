@@ -23,6 +23,7 @@ public final class Features {
         SET_VITAL("setVital", "Set vital", "Model", "Right-click > Set vital (next to Set status), with its marker on views"),
         SET_STATUS("setStatus", "Set status", "Model", "Set status menu next to Set Concept Type (values from status.json)"),
         CHECK_RULES("checkRules", "Validate", "Model", "Archi Toolbox > Validate > (diagram type): lists the broken connection rules, with fixes"),
+        GENERATE("generate", "Generate", "Model", "Archi Toolbox > Generate > (diagram type): creates a view of that type, built from the selected view by config/model/generate/, or empty"),
         CHECK_PROPERTIES("checkProperties", "Check properties", "Model", "Archi Toolbox > Check properties (incompatible properties)"),
         FRAMEWORKS("frameworks", "Apply frameworks", "Model", "Archi Toolbox > Apply frameworks (zones from frameworks.json)"),
         PATTERNS("patterns", "Apply pattern", "Model", "Archi Toolbox > Apply pattern > (pattern): draws the selected relationships' pattern on the technological view"),

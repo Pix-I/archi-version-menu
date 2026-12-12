@@ -1,0 +1,121 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Turns the files of config/model/generate/ ($generateDir, a URL, and $generateFiles,
+  their names separated by "/") into generate.xml, which the plugin reads at runtime
+  (Archi Toolbox > Generate):
+
+    <generate>
+       <generation name="Business to application 1" from="Business support" to="Application architecture"
+                   remove="BusinessActor BusinessRole ..." keep="BusinessActor BusinessObject"/>
+    </generate>
+
+  Each file is an array of generation rules; see generate.md:
+    [
+      {
+        "diagramType": ["Application architecture"],
+        "from": ["Business support"],
+        "removeElements": ["$BusinessElements$"],
+        "keepElements": ["business-actor", "business-object"],
+        "description": "..."
+      }
+    ]
+  "diagramType" is the diagram types generated, "from" the diagram types of the view they
+  are generated from: each "from" must list each "diagramType" in its connectedDiagrams
+  (diagram-types.json), and a pair of diagram types has one generation rule at most.
+  "removeElements" (required) and "keepElements" (optional, kept even when removeElements
+  names them) take element types as in the rules: a type, a group such as
+  $BusinessElements$, "any", or an array of them. "description" is a note, left out of
+  generate.xml.
+
+  XSLT 3.0: run by Saxon-HE at build time (see pom.xml).
+-->
+<xsl:stylesheet version="3.0"
+      xmlns:xsl="http://www.w3.org/1999/XSL/Transform"
+      xmlns:xs="http://www.w3.org/2001/XMLSchema"
+      xmlns:map="http://www.w3.org/2005/xpath-functions/map"
+      xmlns:array="http://www.w3.org/2005/xpath-functions/array"
+      xmlns:f="urn:local"
+      xmlns:err="http://www.w3.org/2005/xqt-errors"
+      exclude-result-prefixes="#all">
+   <xsl:output method="xml" encoding="UTF-8" indent="yes"/>
+
+   <xsl:include href="types-common.xsl"/>
+   <xsl:include href="diagram-types-common.xsl"/>
+
+   <xsl:param name="generateDir" as="xs:string" required="yes"/>
+   <xsl:param name="generateFiles" as="xs:string" required="yes"/>
+   <xsl:param name="diagramTypesFile" as="xs:string" required="yes"/>
+   <xsl:variable name="diagramTypes" select="f:diagramTypes($diagramTypesFile)"/>
+
+   <xsl:template match="/">
+      <xsl:variable name="files" select="sort(tokenize($generateFiles, '/')[ends-with(lower-case(.), '.json')], (), function($f) { lower-case($f) })"/>
+      <xsl:variable name="all" as="element()*">
+         <xsl:for-each select="$files">
+            <xsl:variable name="file" select="."/>
+            <xsl:variable name="name" select="normalize-space(replace($file, '\.[jJ][sS][oO][nN]$', ''))"/>
+            <xsl:variable name="label" select="'generate/' || $file"/>
+            <xsl:variable name="text" as="xs:string">
+               <xsl:try select="unparsed-text(resolve-uri(encode-for-uri($file), $generateDir), 'UTF-8')">
+                  <xsl:catch>
+                     <xsl:message terminate="yes"><xsl:value-of select="$label"/>: the file can't be read as UTF-8 text.</xsl:message>
+                  </xsl:catch>
+               </xsl:try>
+            </xsl:variable>
+            <xsl:variable name="json" as="item()?">
+               <xsl:try select="parse-json($text)">
+                  <xsl:catch>
+                     <xsl:message terminate="yes"><xsl:value-of select="$label"/>: the file is not valid JSON: <xsl:value-of select="$err:description"/></xsl:message>
+                  </xsl:catch>
+               </xsl:try>
+            </xsl:variable>
+            <xsl:if test="not($json instance of array(*))">
+               <xsl:message terminate="yes"><xsl:value-of select="$label"/>: the file must be an array of generation rules: [ { "diagramType": [...], "from": [...], "removeElements": [...] } ].</xsl:message>
+            </xsl:if>
+            <xsl:for-each select="$json?*">
+               <xsl:variable name="n" select="position()"/>
+               <xsl:variable name="where" select="$label || ': rule ' || $n"/>
+               <xsl:if test="not(. instance of map(*))">
+                  <xsl:message terminate="yes"><xsl:value-of select="$where"/> must be an object.</xsl:message>
+               </xsl:if>
+               <xsl:for-each select="map:keys(.)[not(. = ('diagramType', 'from', 'removeElements', 'keepElements', 'description'))]">
+                  <xsl:message terminate="yes"><xsl:value-of select="$where"/> has an unknown field "<xsl:value-of select="."/>": use "diagramType", "from", "removeElements", "keepElements" and "description".</xsl:message>
+               </xsl:for-each>
+               <xsl:if test="exists(.?description) and not(.?description instance of xs:string)">
+                  <xsl:message terminate="yes"><xsl:value-of select="$where"/> "description" must be text.</xsl:message>
+               </xsl:if>
+               <xsl:variable name="to" select="f:diagramTypeNames(.?diagramType, $where, $diagramTypes)"/>
+               <xsl:if test="not(.?from instance of array(*)) or array:size(.?from) = 0">
+                  <xsl:message terminate="yes"><xsl:value-of select="$where"/> needs "from": the list of diagram types of the view it generates from, e.g. ["<xsl:value-of select="$diagramTypes[1]?name"/>"].</xsl:message>
+               </xsl:if>
+               <xsl:variable name="from" select="for $v in .?from?* return f:typeName($v, $where || ' from', $diagramTypes)"/>
+               <xsl:if test="count($from) ne count(distinct-values($from))">
+                  <xsl:message terminate="yes"><xsl:value-of select="$where"/> "from" lists a diagram type twice.</xsl:message>
+               </xsl:if>
+               <xsl:if test="empty(.?removeElements)">
+                  <xsl:message terminate="yes"><xsl:value-of select="$where"/> needs "removeElements": the element types the generated view leaves out, e.g. ["$BusinessElements$"].</xsl:message>
+               </xsl:if>
+               <xsl:variable name="remove" select="f:elementTypes(.?removeElements, $where || ' removeElements')"/>
+               <xsl:variable name="keep" select="if (exists(.?keepElements)) then f:elementTypes(.?keepElements, $where || ' keepElements') else ()"/>
+               <xsl:for-each select="$from">
+                  <xsl:variable name="source" select="."/>
+                  <xsl:for-each select="$to">
+                     <xsl:if test="not(. = $diagramTypes[?name = $source]?connected)">
+                        <xsl:message terminate="yes"><xsl:value-of select="$where"/>: "<xsl:value-of select="$source"/>" is not connected to "<xsl:value-of select="."/>". Add "<xsl:value-of select="."/>" to the connectedDiagrams of "<xsl:value-of select="$source"/>" in diagram-types.json.</xsl:message>
+                     </xsl:if>
+                     <generation name="{$name} {$n}" from="{$source}" to="{.}" remove="{$remove}" keep="{$keep}"/>
+                  </xsl:for-each>
+               </xsl:for-each>
+            </xsl:for-each>
+         </xsl:for-each>
+      </xsl:variable>
+      <xsl:for-each select="$all">
+         <xsl:variable name="same" select="$all[@from = current()/@from and @to = current()/@to]"/>
+         <xsl:if test="count($same) gt 1 and . is $same[2]">
+            <xsl:message terminate="yes">generate: rules "<xsl:value-of select="$same[1]/@name"/>" and "<xsl:value-of select="$same[2]/@name"/>" both generate "<xsl:value-of select="@to"/>" from "<xsl:value-of select="@from"/>": keep one.</xsl:message>
+         </xsl:if>
+      </xsl:for-each>
+      <generate>
+         <xsl:sequence select="$all"/>
+      </generate>
+   </xsl:template>
+</xsl:stylesheet>

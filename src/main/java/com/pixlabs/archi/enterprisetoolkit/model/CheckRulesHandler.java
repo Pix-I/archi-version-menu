@@ -53,7 +53,7 @@ public class CheckRulesHandler extends AbstractHandler {
             return null;
         }
         if(rules.isEmpty()) {
-            MessageDialog.openInformation(shell, TITLE, "No rules are configured: add a file per diagram type in config/model/rules/.");
+            MessageDialog.openInformation(shell, TITLE, "No rules are configured: add rules with a \"diagramType\" in config/model/rules/.");
             return null;
         }
         String diagramType = event.getParameter(DIAGRAM_TYPE_PARAMETER);

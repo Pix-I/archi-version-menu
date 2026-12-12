@@ -1,5 +1,6 @@
 [
   {
+    "diagramType": ["Business Architecture Diagram"],
     "elementType": "$BusinessElements$",
     "connectionType": "any",
     "targetElementType": [
@@ -14,6 +15,7 @@
     }
   },
   {
+    "diagramType": ["Business Architecture Diagram"],
     "elementType": [
       "$TechnologyElements$",
       "$PhysicalElements$"
@@ -28,6 +30,7 @@
     }
   },
   {
+    "diagramType": ["Business Architecture Diagram"],
     "elementType": "$BusinessElements$",
     "connectionType": "any",
     "targetElementType": "application-component",
@@ -44,6 +47,7 @@
     }
   },
   {
+    "diagramType": ["Business Architecture Diagram"],
     "elementType": "application-component",
     "connectionType": "any",
     "targetElementType": "$BusinessElements$",
@@ -60,6 +64,7 @@
     }
   },
   {
+    "diagramType": ["Business Architecture Diagram"],
     "elementType": "$BusinessElements$",
     "connectionType": "any",
     "targetElementType": [
@@ -76,6 +81,7 @@
     "description": "Every application element except the service (components have rule 3, with a fix). No fix: which service to use depends on the case."
   },
   {
+    "diagramType": ["Business Architecture Diagram"],
     "elementType": [
       "application-collaboration",
       "application-interface",
@@ -92,6 +98,7 @@
     "description": "The other direction of rule 5."
   },
   {
+    "diagramType": ["Business Architecture Diagram"],
     "elementType": "any",
     "realName": true,
     "severity": "error",

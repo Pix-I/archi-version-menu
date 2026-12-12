@@ -1,5 +1,6 @@
 [
   {
+    "diagramType": ["Business Architecture Diagram"],
     "elementType": "business-actor",
     "elementProperties": [],
     "connectionType": "serving-relationship",
@@ -15,6 +16,7 @@
     "description": "Information only: highlights actors serving roles that are out of scope, for review."
   },
   {
+    "diagramType": ["Business Architecture Diagram"],
     "elementType": "any",
     "realName": true,
     "severity": "error",

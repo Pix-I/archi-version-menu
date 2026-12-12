@@ -297,3 +297,10 @@ configuration kept elsewhere, use `-Dconfig.dir=<folder>`.
   inside them, keeping and filling in folders already there. Edit > Undo reverts it. See `folder-structures.md`.
 * Curly brackets in duplicate names (model): text in `{ }` is left out when names are compared for the merge question
   and Find duplicates, so `Payments {v2}` is the same name as `Payments`.
+* Diagram types (model): `config/model/diagram-types.json` lists the diagram types, each with a name, a description
+  and the diagram types it connects to. Each validation rule now names its diagram types with `"diagramType"` (a list),
+  and Validate groups the rules of every file by diagram type. See `rules.md`.
+* Generate (model): Archi Toolbox > Generate creates a view of a diagram type in a folder you choose, with its
+  `diagramType` property. From a selected view it offers only the connected diagram types, and builds the new view
+  from the selected one by the rules of `config/model/generate/` (e.g. leaving out business elements); otherwise the
+  view is empty. Edit > Undo removes it. See `generate.md`.

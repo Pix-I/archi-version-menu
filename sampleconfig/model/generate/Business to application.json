@@ -1,0 +1,9 @@
+[
+  {
+    "diagramType": ["Application Architecture Diagram"],
+    "from": ["Business Architecture Diagram"],
+    "removeElements": ["$BusinessElements$"],
+    "keepElements": ["business-actor", "business-object"],
+    "description": "Starts the application view from the business one: every business element is left out except the actors and the business objects, with the application elements and their connections."
+  }
+]

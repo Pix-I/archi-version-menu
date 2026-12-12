@@ -1,8 +1,9 @@
 # Validation rules
 
 The folder `config/model/rules/` describes the connections that break your modelling
-rules, with **one file per diagram type**. Archi Toolbox > **Validate** has one item per
-file. Choosing one checks the selected views (or every view in the selected folders)
+rules. Each rule belongs to one or more **diagram types** (listed in
+`config/model/diagram-types.json`), and Archi Toolbox > **Validate** has one item per
+diagram type. Choosing one checks the selected views (or every view in the selected folders)
 against that diagram type's rules, and lists every broken rule in a window. A rule can
 come with a **fix**, which is applied with one click.
 
@@ -10,18 +11,48 @@ The files are read when the plugin is built: rebuild and reinstall the plugin af
 change. The build stops with a clear message (naming the file and the rule) when a file
 has a mistake.
 
+## Diagram types
+
+The diagram types are listed in `config/model/diagram-types.json`:
+
+```json
+{
+  "diagramTypes": [
+    {
+      "name": "Business Architecture Diagram",
+      "description": "The business layer: actors, roles, processes and the business objects they use.",
+      "connectedDiagrams": ["Application Architecture Diagram"]
+    },
+    {
+      "name": "Application Architecture Diagram",
+      "description": "The application components, their services and the data they exchange.",
+      "connectedDiagrams": ["Technical Architecture Diagram"]
+    }
+  ]
+}
+```
+
+| Field | Required | Meaning |
+|---|---|---|
+| `name` | yes | The diagram type, shown in the Validate and Generate menus. Two types can't share a name (upper and lower case count as the same). |
+| `description` | no | What a view of this type shows; the Generate menu shows it as a tooltip. |
+| `connectedDiagrams` | no | The diagram types a view of this type leads to. Archi Toolbox > Generate on a view of this type offers only these (see [generate.md](generate.md)). |
+
+The menus list the diagram types in this file's order. A view's diagram type is its
+`diagramType` property: Generate sets it on the views it creates, and you can add it by
+hand to other views.
+
 ## The files
 
-The file name, without `.json`, is the diagram type shown in the Validate menu; for
-example `config/model/rules/Application Architecture Diagram.json`. Spaces and accents
-are fine. The menu lists the diagram types in file name order. Files that don't end in
-`.json` are ignored.
-
-Each file is an array of rules:
+The folder `config/model/rules/` holds the rules, in as many `.json` files as you like:
+group them as suits you. Files that don't end in `.json` are ignored. Each file is an
+array of rules, and **each rule says which diagram types it belongs to** with
+`"diagramType"`, a list of names from `diagram-types.json`:
 
 ```json
 [
   {
+    "diagramType": ["Application Architecture Diagram"],
     "elementType": "application-component",
     "elementProperties": [],
     "connectionType": ["triggering-relationship", "serving-relationship", "flow-relationship"],
@@ -35,18 +66,27 @@ Each file is an array of rules:
 ]
 ```
 
-A diagram type is not linked to Archi's viewpoints: you choose which rules a view is
-checked against when you run Validate. To add a diagram type, add a file; to remove one,
-delete its file; to rename one, rename its file.
+When the plugin is built, the rules of every file are grouped by diagram type. Archi
+Toolbox > **Validate** has one item per diagram type that has rules, and checks the views
+against all of that type's rules. A rule listing two diagram types is checked for both.
+The Validate window names a rule by its file name and its place in the file, e.g.
+`Business rules 3` is the third rule of `Business rules.json`.
+
+The build stops when a rule has no `"diagramType"`, when it isn't a list, or when it
+names a diagram type that isn't in `diagram-types.json` (the message lists them).
 
 The sample rules are in `sampleconfig/model/rules/`. They are copied into `config/` only
-on the first build, when `config/model/rules/` doesn't exist yet, so a diagram type you
-delete doesn't come back.
+on the first build, when `config/model/rules/` doesn't exist yet, so a file you delete
+doesn't come back.
+
+**Before 1.63.0**, each file was one diagram type, named after the file. To update a
+rules file, add `"diagramType": ["<the file name, without .json>"]` to each of its rules,
+and add that diagram type to `diagram-types.json` (or use another existing type).
 
 **Before 1.50.0**, all the rules were in `config/model/rules.json`, with a
 `"diagramType"` and a `"rules"` array per entry. The build now stops while that file is
-there: put each entry's `"rules"` array in its own file named after its `"diagramType"`,
-then delete `rules.json`.
+there: put each entry's `"rules"` in a file of `config/model/rules/`, add the entry's
+`"diagramType"` (as a list) to each rule, then delete `rules.json`.
 
 ### What a rule matches
 
@@ -55,6 +95,7 @@ on a view when all of these hold:
 
 | Field | Required | Matches |
 |---|---|---|
+| `diagramType` | yes | The diagram types the rule belongs to, e.g. `["Business Architecture Diagram"]` (every kind of rule has it). |
 | `elementType` | yes | The type of the relationship's source element. |
 | `elementProperties` | no | Properties the source element must all have, as `{ "key": ..., "value": ... }`. |
 | `connectionType` | yes | The type of the relationship. |
@@ -415,7 +456,8 @@ says so; fix it by hand.
 
 `sampleconfig/model/rules/Business rules.json`: the business layer can't interact with
 the technology layer, and interacts with the application layer only through application
-services.
+services. These rules belong to the Business Architecture Diagram, so Validate checks them
+with that type's other rules.
 
 | Rule | Connection | Fix |
 |---|---|---|

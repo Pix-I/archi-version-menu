@@ -160,7 +160,7 @@ public final class ConnectionRules {
      * match. requiredProperties: when not empty, the rule matches only relationships missing
      * one of these properties (absent or empty).
      */
-    public record Rule(int number, Set<String> sourceTypes, Set<String> relationships, Set<String> targetTypes,
+    public record Rule(String number, Set<String> sourceTypes, Set<String> relationships, Set<String> targetTypes,
             List<Property> sourceProperties, List<Property> targetProperties, List<Property> connectionProperties,
             List<String> requiredProperties, Severity severity, String reason, Fix fix) {
 
@@ -214,7 +214,7 @@ public final class ConnectionRules {
      * name when realName is set (see {@link ConnectionRules#defaultName}). A rule with a
      * Change type fix and none of these checks lists every such element, to change its type.
      */
-    public record ElementRule(int number, Set<String> types, List<Property> properties, List<String> requiredProperties,
+    public record ElementRule(String number, Set<String> types, List<Property> properties, List<String> requiredProperties,
             Link requiredLink, boolean realName, Severity severity, String reason, Fix fix) {
 
         /** Whether the rule checks something, rather than only proposing a Change type fix. */
@@ -322,7 +322,7 @@ public final class ConnectionRules {
      * A view rule: how many elements of these types (with all these properties) a view may
      * hold, each element counted once however often it is drawn. min or max may be null.
      */
-    public record ViewRule(int number, Set<String> types, List<Property> properties, Integer min, Integer max,
+    public record ViewRule(String number, Set<String> types, List<Property> properties, Integer min, Integer max,
             Severity severity, String reason) {
 
         boolean counts(IArchimateElement element) {
@@ -398,7 +398,7 @@ public final class ConnectionRules {
                 List<Rule> rules = new ArrayList<>();
                 for(Element rule : children(diagramType, "rule")) {
                     rules.add(new Rule(
-                            Integer.parseInt(rule.getAttribute("number")),
+                            rule.getAttribute("number"),
                             Set.of(rule.getAttribute("sourceTypes").split(" ")),
                             Set.of(rule.getAttribute("relationships").split(" ")),
                             Set.of(rule.getAttribute("targetTypes").split(" ")),
@@ -413,7 +413,7 @@ public final class ConnectionRules {
                 List<ViewRule> viewRulesOfType = new ArrayList<>();
                 for(Element rule : children(diagramType, "viewRule")) {
                     viewRulesOfType.add(new ViewRule(
-                            Integer.parseInt(rule.getAttribute("number")),
+                            rule.getAttribute("number"),
                             Set.of(rule.getAttribute("types").split(" ")),
                             properties(rule, "source"),
                             rule.hasAttribute("min") ? Integer.valueOf(rule.getAttribute("min")) : null,
@@ -425,7 +425,7 @@ public final class ConnectionRules {
                 for(Element rule : children(diagramType, "elementRule")) {
                     List<Element> links = children(rule, "link");
                     elementRulesOfType.add(new ElementRule(
-                            Integer.parseInt(rule.getAttribute("number")),
+                            rule.getAttribute("number"),
                             Set.of(rule.getAttribute("types").split(" ")),
                             properties(rule, "source"),
                             required(rule),

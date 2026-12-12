@@ -1,5 +1,6 @@
 [
   {
+    "diagramType": ["Application Integration Diagram"],
     "elementType": "application-component",
     "elementProperties": [],
     "connectionType": {
@@ -20,6 +21,7 @@
     }
   },
   {
+    "diagramType": ["Application Integration Diagram"],
     "elementType": "any",
     "realName": true,
     "severity": "error",

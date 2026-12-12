@@ -1,5 +1,6 @@
 [
   {
+    "diagramType": ["Technical Architecture Diagram"],
     "elementType": "node",
     "elementProperties": [],
     "connectionType": "assignment-relationship",
@@ -21,6 +22,7 @@
     }
   },
   {
+    "diagramType": ["Technical Architecture Diagram"],
     "elementType": "any",
     "realName": true,
     "severity": "error",

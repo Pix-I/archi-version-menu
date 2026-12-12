@@ -12,7 +12,7 @@ import org.eclipse.ui.menus.CommandContributionItemParameter;
 import org.eclipse.ui.menus.IWorkbenchContribution;
 import org.eclipse.ui.services.IServiceLocator;
 
-/** The items of the Validate submenu: one per file in config/model/rules/ (the file name is the diagram type). */
+/** The items of the Validate submenu: one per diagram type that has rules in config/model/rules/ (each rule's "diagramType"), in diagram-types.json order. */
 public class ValidateMenuItems extends CompoundContributionItem implements IWorkbenchContribution {
 
     static final String COMMAND = "com.pixlabs.archi.enterprisetoolkit.checkRules";

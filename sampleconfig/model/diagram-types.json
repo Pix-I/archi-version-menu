@@ -1,0 +1,24 @@
+{
+  "diagramTypes": [
+    {
+      "name": "Business Architecture Diagram",
+      "description": "The business layer: actors, roles, processes and the business objects they use.",
+      "connectedDiagrams": ["Application Architecture Diagram"]
+    },
+    {
+      "name": "Application Architecture Diagram",
+      "description": "The application components, their services and the data they exchange.",
+      "connectedDiagrams": ["Technical Architecture Diagram"]
+    },
+    {
+      "name": "Application Integration Diagram",
+      "description": "How application components call each other.",
+      "connectedDiagrams": ["Technical Architecture Diagram"]
+    },
+    {
+      "name": "Technical Architecture Diagram",
+      "description": "The nodes, system software and networks the applications run on.",
+      "connectedDiagrams": []
+    }
+  ]
+}
