@@ -26,6 +26,7 @@ public final class Features {
         CHECK_PROPERTIES("checkProperties", "Check properties", "Model", "Archi Toolbox > Check properties (incompatible properties)"),
         FRAMEWORKS("frameworks", "Apply frameworks", "Model", "Archi Toolbox > Apply frameworks (zones from frameworks.json)"),
         PATTERNS("patterns", "Apply pattern", "Model", "Archi Toolbox > Apply pattern > (pattern): draws the selected relationships' pattern on the technological view"),
+        INIT_FOLDER("initFolder", "Init folder", "Model", "Archi Toolbox > Init folder on folders: creates the folders of init-folder.json"),
         FOLDER_STRUCTURES("folderStructures", "Init folder structure", "Model", "Archi Toolbox > Init folder structure > (structure) on folders (folder-structures.json)"),
         PROPAGATE_PROPERTIES("propagateProperties", "Propagate properties", "Model", "Archi Toolbox > Propagate properties: passes properties down the chain of connected elements (property-propagation.json)"),
         DUPLICATE_NAMES("duplicateNames", "Duplicate names", "Model", "Merge offer after a rename, and Archi Toolbox > Find duplicates"),

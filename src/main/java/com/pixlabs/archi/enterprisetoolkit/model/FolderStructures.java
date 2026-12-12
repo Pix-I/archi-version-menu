@@ -19,7 +19,8 @@ import com.pixlabs.archi.enterprisetoolkit.EditsCommand;
 /**
  * The folder structures of config/model/folder-structures.json (built into
  * /folder-structures.xml), and creating one inside a folder of the model tree
- * (Archi Toolbox > Init folder structure > (structure)).
+ * (Archi Toolbox > Init folder structure > (structure)); and the single structure of
+ * config/model/init-folder.json (built into /init-folder.xml, Archi Toolbox > Init folder).
  * <p>
  * A folder that is already there (same name, case and extra spaces ignored) is kept and
  * filled in; only the missing folders are created, so a structure can be applied again.
@@ -27,6 +28,7 @@ import com.pixlabs.archi.enterprisetoolkit.EditsCommand;
 public final class FolderStructures {
 
     static final String CONFIG = "/folder-structures.xml";
+    static final String INIT_FOLDER = "/init-folder.xml";
 
     /** A folder to create, with the folders inside it. */
     public record Folder(String name, List<Folder> folders) {
@@ -41,6 +43,7 @@ public final class FolderStructures {
     }
 
     private static List<Structure> structures;
+    private static Structure initFolder;
 
     private FolderStructures() {
     }
@@ -66,6 +69,26 @@ public final class FolderStructures {
                 result.add(new Structure(structure.getAttribute("name"), folders(structure)));
             }
             return List.copyOf(result);
+        }
+    }
+
+    /** The Init folder structure (config/model/init-folder.json), or null when there is none (read once). */
+    public static synchronized Structure initFolder() throws Exception {
+        if(initFolder == null) {
+            initFolder = loadInitFolder();
+        }
+        return initFolder;
+    }
+
+    static Structure loadInitFolder() throws Exception {
+        try(InputStream in = FolderStructures.class.getResourceAsStream(INIT_FOLDER)) {
+            if(in == null) {
+                return null;
+            }
+            DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
+            factory.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
+            Element root = factory.newDocumentBuilder().parse(in).getDocumentElement();
+            return new Structure(root.getAttribute("name"), folders(root));
         }
     }
 
@@ -96,12 +119,17 @@ public final class FolderStructures {
 
     /** Plans the structure inside each folder. Nothing changes until the command runs. */
     public static Planned plan(Structure structure, List<IFolder> parents) {
+        return plan(structure, parents, "Init folder structure " + structure.name());
+    }
+
+    /** As {@link #plan(Structure, List)}, with the step's name on the undo stack. */
+    public static Planned plan(Structure structure, List<IFolder> parents, String label) {
         List<EditsCommand.Edit> edits = new ArrayList<>();
         int[] counts = {0, 0};
         for(IFolder parent : parents) {
             add(parent, structure.folders(), edits, counts);
         }
-        return new Planned(new EditsCommand("Init folder structure " + structure.name(), edits), counts[0], counts[1]);
+        return new Planned(new EditsCommand(label, edits), counts[0], counts[1]);
     }
 
     private static void add(IFolder parent, List<Folder> folders, List<EditsCommand.Edit> edits, int[] counts) {

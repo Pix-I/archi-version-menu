@@ -34,6 +34,9 @@
                optional="true"/>
       </command>
       <command
+            id="com.pixlabs.archi.enterprisetoolkit.initFolder"
+            name="%initFolder.label"/>
+      <command
             id="com.pixlabs.archi.enterprisetoolkit.initFolderStructure"
             name="%initFolderStructure.label">
          <!-- The structure: a "name" in config/model/folder-structures.json -->
@@ -151,6 +154,10 @@
       <handler
             commandId="com.pixlabs.archi.enterprisetoolkit.applyPattern"
             class="com.pixlabs.archi.enterprisetoolkit.model.ApplyPatternHandler"/>
+      <!-- Model: Init folder (config/model/init-folder.json) -->
+      <handler
+            commandId="com.pixlabs.archi.enterprisetoolkit.initFolder"
+            class="com.pixlabs.archi.enterprisetoolkit.model.InitFolderHandler"/>
       <!-- Model: Init folder structure (config/model/folder-structures.json) -->
       <handler
             commandId="com.pixlabs.archi.enterprisetoolkit.initFolderStructure"
@@ -644,6 +651,22 @@
                   style="push">
                <visibleWhen checkEnabled="false">
                   <test property="com.pixlabs.archi.enterprisetoolkit.featureEnabled" args="propagateProperties" forcePluginActivation="true"/>
+               </visibleWhen>
+            </command>
+            <!-- Init folder: creates the folders of config/model/init-folder.json in the selected folders -->
+            <command
+                  commandId="com.pixlabs.archi.enterprisetoolkit.initFolder"
+                  label="%initFolder.label"
+                  style="push">
+               <visibleWhen checkEnabled="false">
+                  <and>
+                     <test property="com.pixlabs.archi.enterprisetoolkit.featureEnabled" args="initFolder" forcePluginActivation="true"/>
+                     <with variable="activeMenuSelection">
+                        <iterate ifEmpty="false" operator="and">
+                           <instanceof value="com.archimatetool.model.IFolder"/>
+                        </iterate>
+                     </with>
+                  </and>
                </visibleWhen>
             </command>
             <!-- Init folder structure: creates a structure's folders in the selected folders (config/model/folder-structures.json) -->

@@ -292,3 +292,6 @@ configuration kept elsewhere, use `-Dconfig.dir=<folder>`.
 * Rule property matching (model): a rule property can use `"match": "contains"` to match one item of a list such as
   `customer, employee` (case ignored), and `"realizedBy"` to read the property from the elements that realize the
   element (e.g. a service judged by its component). See `rules.md`.
+* Init folder (model): right-click folders > Archi Toolbox > Init folder creates the folders of
+  `config/model/init-folder.json` (e.g. Context, Business support, Application architecture, Technical Architecture)
+  inside them, keeping and filling in folders already there. Edit > Undo reverts it. See `folder-structures.md`.

@@ -52,3 +52,33 @@ The structure's folders are created inside each selected folder:
 
 When some folders were already there, a message says how many were created and how many
 were kept.
+
+## Init folder
+
+Archi Toolbox > **Init folder** creates one fixed set of folders, without a submenu to
+choose from. It is defined in `config/model/init-folder.json`, a single structure:
+
+```json
+{
+  "folders": [
+    "Context",
+    "Business support",
+    "Application architecture",
+    "Technical Architecture"
+  ]
+}
+```
+
+`folders` is written as for a folder structure above: names, or objects with a `name`
+and the `folders` inside them. The structure has no name: the menu item is always
+"Init folder".
+
+Right-click one or more folders in the model tree (e.g. Views) > Archi Toolbox >
+**Init folder**. It works as Init folder structure: folders already there are kept and
+filled in, nothing is moved or deleted, running it again creates nothing new, and Edit >
+Undo removes the new folders. Archi only allows folders inside a model's top folders, so
+select a folder, not the model itself.
+
+The build stops with a message when the file isn't a JSON object, has a field other than
+`folders`, has no folders, or breaks the folder rules above.
+

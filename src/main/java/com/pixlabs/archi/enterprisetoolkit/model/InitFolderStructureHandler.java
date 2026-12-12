@@ -46,6 +46,15 @@ public class InitFolderStructureHandler extends AbstractHandler {
             return null;
         }
 
+        apply(event, shell, TITLE, structure, "Init folder structure " + structure.name());
+        return null;
+    }
+
+    /**
+     * Creates the structure's folders inside each selected folder, as one undoable step
+     * named label. Shared with Init folder.
+     */
+    static void apply(ExecutionEvent event, Shell shell, String title, Structure structure, String label) {
         List<IFolder> folders = new ArrayList<>();
         if(HandlerUtil.getCurrentSelection(event) instanceof IStructuredSelection selection) {
             for(Object item : selection.toList()) {
@@ -55,14 +64,14 @@ public class InitFolderStructureHandler extends AbstractHandler {
             }
         }
         if(folders.isEmpty()) {
-            MessageDialog.openInformation(shell, TITLE, "Select the folders to create \"" + structure.name() + "\" in.");
-            return null;
+            MessageDialog.openInformation(shell, title, "Select the folders to create \"" + structure.name() + "\" in.");
+            return;
         }
 
-        FolderStructures.Planned planned = FolderStructures.plan(structure, folders);
+        FolderStructures.Planned planned = FolderStructures.plan(structure, folders, label);
         if(planned.created() == 0) {
-            MessageDialog.openInformation(shell, TITLE, "\"" + structure.name() + "\" is already there: nothing to create.");
-            return null;
+            MessageDialog.openInformation(shell, title, "\"" + structure.name() + "\" is already there: nothing to create.");
+            return;
         }
         if(folders.get(0).getArchimateModel().getAdapter(CommandStack.class) instanceof CommandStack stack) {
             stack.execute(planned.command());
@@ -72,9 +81,8 @@ public class InitFolderStructureHandler extends AbstractHandler {
         }
         // no message when everything went as expected: the folders show in the tree
         if(planned.kept() > 0) {
-            MessageDialog.openInformation(shell, TITLE, "Created " + planned.created() + (planned.created() == 1 ? " folder" : " folders")
+            MessageDialog.openInformation(shell, title, "Created " + planned.created() + (planned.created() == 1 ? " folder" : " folders")
                     + "; " + planned.kept() + (planned.kept() == 1 ? " was" : " were") + " already there and kept. Edit > Undo reverts it.");
         }
-        return null;
     }
 }
