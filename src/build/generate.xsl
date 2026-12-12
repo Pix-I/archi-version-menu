@@ -26,6 +26,14 @@
   names them) take element types as in the rules: a type, a group such as
   $BusinessElements$, "any", or an array of them. "description" is a note, left out of
   generate.xml.
+  "connect" (optional) links each element of "elementType" on the new view to an element
+  of another type, through a relationship of "connectionType"; "source" (or "target") is
+  the other element's type and its end of the relationship. Every such relationship the
+  model already has is drawn, with its element; when there is none, an element named
+  "name" ({name} is the element's name) is created (or reused) with a new relationship:
+      "connect": [ { "elementType": "application-service", "connectionType": "realization",
+                     "source": "application-component", "name": "{name} component" } ]
+  written <connect types relationship end="source" otherType name/>.
 
   XSLT 3.0: run by Saxon-HE at build time (see pom.xml).
 -->
@@ -77,8 +85,8 @@
                <xsl:if test="not(. instance of map(*))">
                   <xsl:message terminate="yes"><xsl:value-of select="$where"/> must be an object.</xsl:message>
                </xsl:if>
-               <xsl:for-each select="map:keys(.)[not(. = ('diagramType', 'from', 'removeElements', 'keepElements', 'description'))]">
-                  <xsl:message terminate="yes"><xsl:value-of select="$where"/> has an unknown field "<xsl:value-of select="."/>": use "diagramType", "from", "removeElements", "keepElements" and "description".</xsl:message>
+               <xsl:for-each select="map:keys(.)[not(. = ('diagramType', 'from', 'removeElements', 'keepElements', 'connect', 'description'))]">
+                  <xsl:message terminate="yes"><xsl:value-of select="$where"/> has an unknown field "<xsl:value-of select="."/>": use "diagramType", "from", "removeElements", "keepElements", "connect" and "description".</xsl:message>
                </xsl:for-each>
                <xsl:if test="exists(.?description) and not(.?description instance of xs:string)">
                   <xsl:message terminate="yes"><xsl:value-of select="$where"/> "description" must be text.</xsl:message>
@@ -96,13 +104,42 @@
                </xsl:if>
                <xsl:variable name="remove" select="f:elementTypes(.?removeElements, $where || ' removeElements')"/>
                <xsl:variable name="keep" select="if (exists(.?keepElements)) then f:elementTypes(.?keepElements, $where || ' keepElements') else ()"/>
+               <xsl:variable name="connect" as="element()*">
+                  <xsl:if test="exists(.?connect) and not(.?connect instance of array(*))">
+                     <xsl:message terminate="yes"><xsl:value-of select="$where"/> "connect" must be an array of { "elementType": ..., "connectionType": ..., "source" or "target": ..., "name": ... }.</xsl:message>
+                  </xsl:if>
+                  <xsl:for-each select=".?connect?*">
+                     <xsl:variable name="cwhere" select="$where || ' connect ' || position()"/>
+                     <xsl:if test="not(. instance of map(*))">
+                        <xsl:message terminate="yes"><xsl:value-of select="$cwhere"/> must be an object.</xsl:message>
+                     </xsl:if>
+                     <xsl:for-each select="map:keys(.)[not(. = ('elementType', 'connectionType', 'source', 'target', 'name'))]">
+                        <xsl:message terminate="yes"><xsl:value-of select="$cwhere"/> has an unknown field "<xsl:value-of select="."/>": use "elementType", "connectionType", "source" or "target", and "name".</xsl:message>
+                     </xsl:for-each>
+                     <xsl:if test="count((.?source, .?target)) ne 1">
+                        <xsl:message terminate="yes"><xsl:value-of select="$cwhere"/> needs "source" or "target" (not both): the type of the element at the other end, and which end of the relationship it is.</xsl:message>
+                     </xsl:if>
+                     <xsl:variable name="end" select="if (exists(.?source)) then 'source' else 'target'"/>
+                     <xsl:variable name="label" select="f:text(.?name, $cwhere || ' name', true())"/>
+                     <xsl:if test="not(contains($label, '{name}'))">
+                        <xsl:message terminate="yes"><xsl:value-of select="$cwhere"/> "name" must contain {name} (the element's name), e.g. "{name} component".</xsl:message>
+                     </xsl:if>
+                     <connect types="{f:elementTypes(.?elementType, $cwhere || ' elementType')}"
+                              relationship="{f:relationship(.?connectionType, $cwhere || ' connectionType')}"
+                              end="{$end}"
+                              otherType="{f:elementType(if ($end = 'source') then .?source else .?target, $cwhere || ' ' || $end)}"
+                              name="{$label}"/>
+                  </xsl:for-each>
+               </xsl:variable>
                <xsl:for-each select="$from">
                   <xsl:variable name="source" select="."/>
                   <xsl:for-each select="$to">
                      <xsl:if test="not(. = $diagramTypes[?name = $source]?connected)">
                         <xsl:message terminate="yes"><xsl:value-of select="$where"/>: "<xsl:value-of select="$source"/>" is not connected to "<xsl:value-of select="."/>". Add "<xsl:value-of select="."/>" to the connectedDiagrams of "<xsl:value-of select="$source"/>" in diagram-types.json.</xsl:message>
                      </xsl:if>
-                     <generation name="{$name} {$n}" from="{$source}" to="{.}" remove="{$remove}" keep="{$keep}"/>
+                     <generation name="{$name} {$n}" from="{$source}" to="{.}" remove="{$remove}" keep="{$keep}">
+                        <xsl:sequence select="$connect"/>
+                     </generation>
                   </xsl:for-each>
                </xsl:for-each>
             </xsl:for-each>

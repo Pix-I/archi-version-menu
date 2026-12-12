@@ -51,7 +51,40 @@ file is an array of rules:
 | `from` | yes | The diagram types of the view it generates from (a list). Each must list each `diagramType` in its `connectedDiagrams`. |
 | `removeElements` | yes | The element types left out of the new view, written as in the rules: a type (`business-role` or `BusinessRole`), a group such as `$BusinessElements$`, `"any"`, or a list of them. |
 | `keepElements` | no | Element types kept even though `removeElements` names them. |
+| `connect` | no | Links elements of the new view to elements of another type, e.g. each application service to its application component (see below). |
 | `description` | no | A note for whoever writes the rules; Archi doesn't show it. |
+
+### Connect
+
+`connect` is a list of links to add on the new view:
+
+```json
+"connect": [
+  {
+    "elementType": "application-service",
+    "connectionType": "realization",
+    "source": "application-component",
+    "name": "{name} component"
+  }
+]
+```
+
+For each element of `elementType` on the new view:
+
+* every relationship of `connectionType` the model already has between an element of the
+  `source` type and it is **reused**: drawn on the new view, with the other element (drawn
+  next to it when it isn't on the view yet). With several, all of them are drawn, side by
+  side;
+* when there is none, an element named `name` (`{name}` is the element's name, e.g.
+  `Payments component`) is linked with a new relationship. An element of that type with
+  that name is reused when the model has one (upper and lower case and extra spaces
+  ignored); otherwise it is created.
+
+Write `"target"` instead of `"source"` when the other element is the relationship's
+target. Only the relationship type given counts: a component serving the service isn't
+reused by a realization link. A relationship ArchiMate doesn't allow between the two types
+is not created; Generate says so. After generating, a message lists the elements it
+created; Edit > Undo removes the view and everything created with it.
 
 A pair of diagram types (from, to) can have one generate rule only. The build stops with a
 clear message when a rule names an unknown diagram type or element type, when `from`
@@ -66,4 +99,7 @@ they are copied into `config/` only when `config/model/generate/` doesn't exist 
 | File | From | Generates | Leaves out |
 |---|---|---|---|
 | `Business to application.json` | Business Architecture Diagram | Application Architecture Diagram | Every business element except business actors and business objects |
+
+`Business to application.json` also connects each application service to the application
+components that realize it, or to a new `<service> component` when it has none.
 | `Application to technical.json` | Application Architecture Diagram | Technical Architecture Diagram | Every business element |

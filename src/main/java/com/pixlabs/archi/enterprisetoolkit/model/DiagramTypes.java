@@ -36,11 +36,29 @@ public final class DiagramTypes {
      * How a view of type to is generated from a view of type from: the elements of the
      * remove types are left out, except those of the keep types.
      */
-    public record Generation(String name, String from, String to, Set<String> remove, Set<String> keep) {
+    public record Generation(String name, String from, String to, Set<String> remove, Set<String> keep, List<Connect> connects) {
+
+        public Generation(String name, String from, String to, Set<String> remove, Set<String> keep) {
+            this(name, from, to, remove, keep, List.of());
+        }
 
         /** Whether an element of this type (an EClass name, e.g. BusinessActor) is left out. */
         public boolean removes(String type) {
             return remove.contains(type) && !keep.contains(type);
+        }
+    }
+
+    /**
+     * Links each element of the types (EClass names) on the generated view to an element
+     * of otherType through a relationship (an EClass name); otherIsSource says which end
+     * the other element is. name is the name of an element to create, {name} being the
+     * element's name.
+     */
+    public record Connect(Set<String> types, String relationship, boolean otherIsSource, String otherType, String name) {
+
+        /** The name of the element created for element. */
+        public String nameFor(String element) {
+            return name.replace("{name}", element == null ? "" : element.strip()).strip();
         }
     }
 
@@ -150,8 +168,13 @@ public final class DiagramTypes {
         Element root = root(GENERATE);
         if(root != null) {
             for(Element g : children(root, "generation")) {
+                List<Connect> connects = new ArrayList<>();
+                for(Element c : children(g, "connect")) {
+                    connects.add(new Connect(words(c.getAttribute("types")), c.getAttribute("relationship"),
+                            "source".equals(c.getAttribute("end")), c.getAttribute("otherType"), c.getAttribute("name")));
+                }
                 result.add(new Generation(g.getAttribute("name"), g.getAttribute("from"), g.getAttribute("to"),
-                        words(g.getAttribute("remove")), words(g.getAttribute("keep"))));
+                        words(g.getAttribute("remove")), words(g.getAttribute("keep")), List.copyOf(connects)));
             }
         }
         return result;

@@ -306,3 +306,6 @@ configuration kept elsewhere, use `-Dconfig.dir=<folder>`.
   view is empty. Edit > Undo removes it. See `generate.md`.
 * Generate selected figures (model): with figures selected on the open view, Archi Toolbox > Generate copies only
   those (and only when the generate rule keeps them), with the connections between them. See `generate.md`.
+* Generate connect (model): a generate rule can link elements of the new view to elements of another type, e.g. each
+  application service to the application components that realize it, reusing existing relationships and creating
+  a `<service> component` when there is none. See `generate.md`.

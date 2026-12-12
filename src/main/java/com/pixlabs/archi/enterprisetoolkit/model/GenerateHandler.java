@@ -138,7 +138,7 @@ public class GenerateHandler extends AbstractHandler {
 
         ViewGenerator.Generated generated = ViewGenerator.build(dialog.name(), type.name(), generation == null ? null : context.source(), generation,
                 context.selected());
-        var command = ViewGenerator.add(dialog.folder(), generated.view(), TITLE + " " + type.name());
+        var command = ViewGenerator.add(dialog.folder(), generated, TITLE + " " + type.name());
         if(context.model().getAdapter(CommandStack.class) instanceof CommandStack stack) {
             stack.execute(command);
         }
@@ -150,6 +150,19 @@ public class GenerateHandler extends AbstractHandler {
         }
         catch(RuntimeException ex) {
             // the view is created; opening it is only a convenience
+        }
+        // no message when only existing elements were drawn: the view shows them
+        if(!generated.created().isEmpty() || !generated.notes().isEmpty()) {
+            StringBuilder report = new StringBuilder();
+            if(!generated.created().isEmpty()) {
+                report.append("Created ").append(generated.created().size() == 1 ? "1 element" : generated.created().size() + " elements")
+                        .append(", linked on the new view: ").append(String.join(", ", generated.created())).append(".");
+            }
+            for(String note : generated.notes()) {
+                report.append(report.length() == 0 ? "" : "\n\n").append(note);
+            }
+            report.append("\n\nEdit > Undo removes the view and what was created with it.");
+            MessageDialog.openInformation(shell, TITLE + " " + type.name(), report.toString());
         }
         return null;
     }

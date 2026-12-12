@@ -4,6 +4,14 @@
     "from": ["Business Architecture Diagram"],
     "removeElements": ["$BusinessElements$"],
     "keepElements": ["business-actor", "business-object"],
-    "description": "Starts the application view from the business one: every business element is left out except the actors and the business objects, with the application elements and their connections."
+    "connect": [
+      {
+        "elementType": "application-service",
+        "connectionType": "realization",
+        "source": "application-component",
+        "name": "{name} component"
+      }
+    ],
+    "description": "Starts the application view from the business one: every business element is left out except the actors and the business objects, with the application elements and their connections. Each application service gets the application components that realize it, or a new \"<service> component\" when it has none."
   }
 ]

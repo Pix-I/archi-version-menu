@@ -121,4 +121,17 @@
       <xsl:sequence select="$pascal"/>
    </xsl:function>
 
+   <!-- Text, or nothing; with required, not empty -->
+   <xsl:function name="f:text" as="xs:string?">
+      <xsl:param name="value"/>
+      <xsl:param name="where" as="xs:string"/>
+      <xsl:param name="required" as="xs:boolean"/>
+      <xsl:if test="exists($value) and not($value instance of xs:string)">
+         <xsl:message terminate="yes"><xsl:value-of select="$where"/> must be text.</xsl:message>
+      </xsl:if>
+      <xsl:if test="$required and normalize-space(string($value)) = ''">
+         <xsl:message terminate="yes"><xsl:value-of select="$where"/> is missing (text).</xsl:message>
+      </xsl:if>
+      <xsl:sequence select="if (exists($value)) then string($value) else ()"/>
+   </xsl:function>
 </xsl:stylesheet>
